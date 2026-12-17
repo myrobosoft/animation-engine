@@ -27,7 +27,7 @@ export function setupCameraUI(opts: CameraUIOptions): void {
       x: state.x,
       y: state.y,
       zoom: parseFloat(zoomInput.value) || 1,
-      easing: 'easeInOut',
+      easing: { type: 'easeInOut' },
     });
     store.markDirty();
     onCameraChanged();
@@ -38,7 +38,7 @@ export function setupCameraUI(opts: CameraUIOptions): void {
     const store = getStore();
     const scene = getScene();
     store.snapshot('reset camera');
-    scene.camera.keyframes = [{ time: 0, x: 0, y: 0, zoom: 1, easing: 'easeInOut' }];
+    scene.camera.keyframes = [{ time: 0, x: 0, y: 0, zoom: 1, easing: { type: 'easeInOut' } }];
     store.markDirty();
     onCameraChanged();
   });
@@ -60,7 +60,7 @@ export function setupCameraUI(opts: CameraUIOptions): void {
       x: state.x,
       y: state.y,
       zoom: parseFloat(zoomInput.value) || 1,
-      easing: 'easeInOut',
+      easing: { type: 'easeInOut' },
     });
     store.markDirty();
     onCameraChanged();

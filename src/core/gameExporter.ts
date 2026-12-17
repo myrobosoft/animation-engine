@@ -3,7 +3,6 @@ import type { Project, Scene } from './types';
 export function exportToGameHTML(project: Project): string {
   const scene = project.scenes.find((s) => s.id === project.activeSceneId)!;
   const gameData = buildGameData(project, scene);
-
   return `<!DOCTYPE html>
 <html lang="fa" dir="rtl">
 <head>
@@ -15,31 +14,16 @@ export function exportToGameHTML(project: Project): string {
   #game { display:flex; flex-direction:column; height:100vh; }
   #viewport { flex:1; position:relative; background:#87ceeb; }
   canvas { display:block; width:100%; height:100%; image-rendering:pixelated; }
-  #hud { position:absolute; top:12px; left:12px; background:rgba(0,0,0,.6);
-         padding:8px 14px; border-radius:8px; font-size:13px; z-index:10; color:#fff; }
-  #controls { position:absolute; bottom:12px; right:12px; background:rgba(0,0,0,.6);
-              padding:8px 14px; border-radius:8px; font-size:11px; color:#aaa; line-height:1.6; z-index:10; }
+  #hud { position:absolute; top:12px; left:12px; background:rgba(0,0,0,.6); padding:8px 14px; border-radius:8px; font-size:13px; z-index:10; color:#fff; }
+  #controls { position:absolute; bottom:12px; right:12px; background:rgba(0,0,0,.6); padding:8px 14px; border-radius:8px; font-size:11px; color:#aaa; line-height:1.6; z-index:10; }
   #controls kbd { background:#333; padding:1px 6px; border-radius:3px; color:#fff; }
-  button { position:absolute; top:12px; right:12px; z-index:10;
-           background:#4a9eff; color:#fff; border:none; padding:8px 16px;
-           border-radius:6px; cursor:pointer; font-family:inherit; }
 </style>
 </head>
 <body>
-<div id="game">
-  <div id="viewport">
-    <canvas id="c"></canvas>
-    <div id="hud">
-      <div>🎮 ${escapeHtml(project.name)}</div>
-      <div style="font-size:10px;color:#888;margin-top:4px" id="hud-pos">x: 0 y: 0</div>
-    </div>
-    <div id="controls">
-      <div><kbd>← →</kbd> حرکت</div>
-      <div><kbd>Space</kbd> پرش</div>
-      <div><kbd>Tab</kbd> بازگشت</div>
-    </div>
-  </div>
-</div>
+<div id="game"><div id="viewport"><canvas id="c"></canvas>
+<div id="hud"><div>🎮 ${escapeHtml(project.name)}</div><div style="font-size:10px;color:#888;margin-top:4px" id="hud-pos">x: 0 y: 0</div></div>
+<div id="controls"><div><kbd>← →</kbd> حرکت</div><div><kbd>Space</kbd> پرش</div></div>
+</div></div>
 <script>
 const GAME_DATA = ${JSON.stringify(gameData)};
 const cv = document.getElementById('c');
@@ -47,16 +31,11 @@ const W = 640, H = 360, LW = 480, LH = Math.round(H * LW / W);
 cv.width = LW; cv.height = LH;
 const ctx = cv.getContext('2d');
 const CAM = { x: 0 };
-const P = {
-  x: GAME_DATA.playerStart.x, y: GAME_DATA.playerStart.y,
-  w: 32, h: 48, dx: 0, dy: 0, ground: false, dir: 1,
-  clipTime: 0, activeClip: 'idle', scale: 1,
-};
+const P = { x: GAME_DATA.playerStart.x, y: GAME_DATA.playerStart.y, w: 32, h: 48, dx: 0, dy: 0, ground: false, dir: 1, clipTime: 0, activeClip: 'idle', scale: 1 };
 const keys = {};
 window.addEventListener('keydown', e => {
   keys[e.code] = true;
   if (['ArrowLeft','ArrowRight','ArrowUp','Space'].includes(e.code)) e.preventDefault();
-  if (e.code === 'Tab') { e.preventDefault(); window.location.href = 'index.html'; }
 });
 window.addEventListener('keyup', e => keys[e.code] = false);
 const GY = 280;
@@ -65,13 +44,11 @@ function mv(b) {
   b.x += b.dx;
   for (const s of solids) {
     if (b.x < s.x + s.w && b.x + b.w > s.x && b.y < s.y + s.h && b.y + b.h > s.y) {
-      if (b.dx > 0) b.x = s.x - b.w;
-      else if (b.dx < 0) b.x = s.x + s.w;
+      if (b.dx > 0) b.x = s.x - b.w; else if (b.dx < 0) b.x = s.x + s.w;
       b.dx = 0;
     }
   }
-  b.y += b.dy;
-  b.ground = false;
+  b.y += b.dy; b.ground = false;
   for (const s of solids) {
     if (b.x < s.x + s.w && b.x + b.w > s.x && b.y < s.y + s.h && b.y + b.h > s.y) {
       if (b.dy > 0) { b.y = s.y - b.h; b.dy = 0; b.ground = true; }
@@ -97,10 +74,7 @@ function samplePose(clips, clipId, time) {
         if (!p1 || !p2) continue;
         out[id] = {
           angle: p1.angle + (p2.angle - p1.angle) * alpha,
-          position: {
-            x: p1.position.x + (p2.position.x - p1.position.x) * alpha,
-            y: p1.position.y + (p2.position.y - p1.position.y) * alpha
-          }
+          position: { x: p1.position.x + (p2.position.x - p1.position.x) * alpha, y: p1.position.y + (p2.position.y - p1.position.y) * alpha }
         };
       }
       return out;
@@ -133,22 +107,13 @@ function drawCharacter(char, x, y, dir, clipTime, clipId) {
     const y1 = (y + b.start.y * P.scale) * (LH/H);
     const x2 = (x + b.end.x * P.scale * dir) * (LW/W);
     const y2 = (y + b.end.y * P.scale) * (LH/H);
-    ctx.strokeStyle = '#4a9eff';
-    ctx.lineWidth = 6;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(x1, y1);
-    ctx.lineTo(x2, y2);
-    ctx.stroke();
-    ctx.fillStyle = '#ffcc00';
-    ctx.beginPath();
-    ctx.arc(x1, y1, 4, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.strokeStyle = '#4a9eff'; ctx.lineWidth = 6; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+    ctx.fillStyle = '#ffcc00'; ctx.beginPath(); ctx.arc(x1, y1, 4, 0, Math.PI * 2); ctx.fill();
   }
 }
 function update() {
-  const sp = 4;
-  P.dx = 0;
+  const sp = 4; P.dx = 0;
   if (keys['ArrowLeft'] || keys['KeyA']) { P.dx = -sp; P.dir = -1; }
   if (keys['ArrowRight'] || keys['KeyD']) { P.dx = sp; P.dir = 1; }
   if (keys['Space'] && P.ground) P.dy = -14;
@@ -159,28 +124,18 @@ function update() {
   else P.activeClip = 'idle';
   P.clipTime += 1/60;
   CAM.x = P.x - W/2;
-  document.getElementById('hud-pos').textContent =
-    'x: ' + P.x.toFixed(0) + ' y: ' + P.y.toFixed(0) + ' clip: ' + P.activeClip;
+  document.getElementById('hud-pos').textContent = 'x: ' + P.x.toFixed(0) + ' y: ' + P.y.toFixed(0) + ' clip: ' + P.activeClip;
 }
 function render() {
   const grd = ctx.createLinearGradient(0, 0, 0, LH);
-  grd.addColorStop(0, '#87ceeb');
-  grd.addColorStop(1, '#b0e0e6');
-  ctx.fillStyle = grd;
-  ctx.fillRect(0, 0, LW, LH);
-  ctx.fillStyle = '#7cc47c';
-  ctx.fillRect(0, GY * (LH/H), LW, LH);
+  grd.addColorStop(0, '#87ceeb'); grd.addColorStop(1, '#b0e0e6');
+  ctx.fillStyle = grd; ctx.fillRect(0, 0, LW, LH);
+  ctx.fillStyle = '#7cc47c'; ctx.fillRect(0, GY * (LH/H), LW, LH);
   for (const s of solids) {
-    const sx = ((s.x - CAM.x) * (LW/W));
-    const sy = s.y * (LH/H);
-    const sw = s.w * (LW/W);
-    const sh = s.h * (LH/H);
+    const sx = ((s.x - CAM.x) * (LW/W)), sy = s.y * (LH/H), sw = s.w * (LW/W), sh = s.h * (LH/H);
     if (sx + sw < 0 || sx > LW) continue;
-    ctx.fillStyle = s.color || '#8b6f47';
-    ctx.fillRect(sx, sy, sw, sh);
-    ctx.strokeStyle = '#5d4a30';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(sx, sy, sw, sh);
+    ctx.fillStyle = s.color || '#8b6f47'; ctx.fillRect(sx, sy, sw, sh);
+    ctx.strokeStyle = '#5d4a30'; ctx.lineWidth = 2; ctx.strokeRect(sx, sy, sw, sh);
   }
   const char = GAME_DATA.characters[0];
   if (char) drawCharacter(char, P.x - CAM.x, P.y, P.dir, P.clipTime, P.activeClip);
@@ -190,8 +145,7 @@ const step = 1000/60;
 function loop(t) {
   requestAnimationFrame(loop);
   if (last === null) last = t;
-  acc += Math.min(100, t - last);
-  last = t;
+  acc += Math.min(100, t - last); last = t;
   let n = 0;
   while (acc >= step && n < 5) { acc -= step; n++; update(); }
   render();
@@ -206,29 +160,14 @@ window.__game = { P, CAM, GAME_DATA };
 function buildGameData(project: Project, scene: Scene) {
   const characters = project.characters
     .filter((c) => scene.objects.some((o) => o.type === 'character' && o.characterId === c.id))
-    .map((c) => ({
-      id: c.id,
-      name: c.name,
-      bones: c.bones,
-      rootBoneId: c.rootBoneId,
-      clips: c.clips,
-      activeClipId: c.activeClipId,
-    }));
+    .map((c) => ({ id: c.id, name: c.name, bones: c.bones, rootBoneId: c.rootBoneId, clips: c.clips, activeClipId: c.activeClipId }));
   const solids: any[] = [{ x: 0, y: 280, w: 3000, h: 80, color: '#7cc47c' }];
   for (let i = 0; i < 5; i++) {
     solids.push({ x: 400 + i * 200, y: 220 - i * 20, w: 100, h: 20, color: '#8b6f47' });
   }
-  return {
-    projectName: project.name,
-    characters,
-    playerStart: { x: 100, y: 232 },
-    solids,
-    camera: scene.camera,
-  };
+  return { projectName: project.name, characters, playerStart: { x: 100, y: 232 }, solids, camera: scene.camera };
 }
 
 function escapeHtml(s: string): string {
-  return s.replace(/[&<>"']/g, (c) => ({
-    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-  }[c]!));
+  return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
 }

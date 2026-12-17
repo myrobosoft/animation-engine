@@ -12,13 +12,8 @@ export interface SceneUIOptions {
   getCharacterIds: () => string[];
 }
 
-export function setupSceneUI(opts: SceneUIOptions): {
-  refresh: () => void;
-} {
-  const {
-    getStore, getScene, getTime, getSelectedObject, onSelectObject,
-    onSceneChanged, getCharacterIds
-  } = opts;
+export function setupSceneUI(opts: SceneUIOptions): { refresh: () => void } {
+  const { getStore, getScene, getTime, getSelectedObject, onSelectObject, onSceneChanged, getCharacterIds } = opts;
 
   const panelChar = document.getElementById('panelChar') as HTMLDivElement;
   const panelScene = document.getElementById('panelScene') as HTMLDivElement;
@@ -33,21 +28,27 @@ export function setupSceneUI(opts: SceneUIOptions): {
   const btnAddCharacter = document.getElementById('btnAddCharacterObj') as HTMLButtonElement;
   const objectList = document.getElementById('objectList')!;
 
-  let mode: 'character' | 'scene' = 'character';
+  // پنل clipId انتخاب
+  const clipPanel = document.createElement('div');
+  clipPanel.style.cssText = 'margin-top:8px; padding:8px; background:#0a0a0a; border-radius:4px; display:none';
+  clipPanel.innerHTML = `<label style="font-size:10px; color:#888; display:block; margin-bottom:4px">انیمیشن آبجکت انتخاب‌شده:</label>
+<select id="objClipSelect" style="width:100%; background:#1a1a1a; color:#eee; border:1px solid #444; padding:4px; border-radius:4px; font-family:inherit; font-size:11px;"></select>`;
+  objectList.parentElement?.appendChild(clipPanel);
+
+  const objClipSelect = clipPanel.querySelector('#objClipSelect') as HTMLSelectElement;
 
   function setMode(m: 'character' | 'scene') {
-    mode = m;
     panelChar.style.display = m === 'character' ? '' : 'none';
     panelScene.style.display = m === 'scene' ? '' : 'none';
     modeChar.classList.toggle('active', m === 'character');
     modeScene.classList.toggle('active', m === 'scene');
     window.dispatchEvent(new CustomEvent('mode-change', { detail: m }));
+    (window as any).__mode = m;
   }
-
   modeChar.addEventListener('click', () => setMode('character'));
   modeScene.addEventListener('click', () => setMode('scene'));
 
-  // ─── Map upload ───
+  // Map upload
   btnUploadMap.addEventListener('click', () => mapUpload.click());
   mapUpload.addEventListener('change', async () => {
     const file = mapUpload.files?.[0];
@@ -56,7 +57,6 @@ export function setupSceneUI(opts: SceneUIOptions): {
     const store = getStore();
     store.snapshot('upload map');
     const imageId = store.addAsset(dataUrl);
-
     const scene = getScene();
     let mapObj = scene.objects.find((o) => o.type === 'map') as SceneMapObject | undefined;
     if (mapObj) {
@@ -64,15 +64,7 @@ export function setupSceneUI(opts: SceneUIOptions): {
       mapObj.width = parseInt(mapWidthInput.value) || 1920;
       mapObj.height = parseInt(mapHeightInput.value) || 1080;
     } else {
-      mapObj = {
-        id: `map_${Date.now()}`,
-        type: 'map',
-        name: 'Map',
-        imageId,
-        width: parseInt(mapWidthInput.value) || 1920,
-        height: parseInt(mapHeightInput.value) || 1080,
-        zIndex: 0,
-      };
+      mapObj = { id: `map_${Date.now()}`, type: 'map', name: 'Map', imageId, width: parseInt(mapWidthInput.value) || 1920, height: parseInt(mapHeightInput.value) || 1080, zIndex: 0 };
       scene.objects.push(mapObj);
     }
     store.markDirty();
@@ -85,10 +77,9 @@ export function setupSceneUI(opts: SceneUIOptions): {
     const scene = getScene();
     const idx = scene.objects.findIndex((o) => o.type === 'map');
     if (idx < 0) return;
-    const store = getStore();
-    store.snapshot('remove map');
+    getStore().snapshot('remove map');
     scene.objects.splice(idx, 1);
-    store.markDirty();
+    getStore().markDirty();
     onSceneChanged();
     refresh();
   });
@@ -96,23 +87,15 @@ export function setupSceneUI(opts: SceneUIOptions): {
   mapWidthInput.addEventListener('change', () => {
     const scene = getScene();
     const mapObj = scene.objects.find((o) => o.type === 'map') as SceneMapObject | undefined;
-    if (mapObj) {
-      mapObj.width = parseInt(mapWidthInput.value) || 1920;
-      getStore().markDirty();
-      onSceneChanged();
-    }
+    if (mapObj) { mapObj.width = parseInt(mapWidthInput.value) || 1920; getStore().markDirty(); onSceneChanged(); }
   });
   mapHeightInput.addEventListener('change', () => {
     const scene = getScene();
     const mapObj = scene.objects.find((o) => o.type === 'map') as SceneMapObject | undefined;
-    if (mapObj) {
-      mapObj.height = parseInt(mapHeightInput.value) || 1080;
-      getStore().markDirty();
-      onSceneChanged();
-    }
+    if (mapObj) { mapObj.height = parseInt(mapHeightInput.value) || 1080; getStore().markDirty(); onSceneChanged(); }
   });
 
-  // ─── Add character ───
+  // Add character
   btnAddCharacter.addEventListener('click', () => {
     const ids = getCharacterIds();
     if (!ids.length) return;
@@ -124,9 +107,10 @@ export function setupSceneUI(opts: SceneUIOptions): {
       type: 'character',
       name: `Character ${scene.objects.filter((o) => o.type === 'character').length + 1}`,
       characterId: ids[0],
+      clipId: 'idle',
       transform: { x: 300, y: 600, scale: 1, flipX: false },
       startTime: 0,
-      path: [{ time: 0, x: 300, y: 600, easing: 'easeInOut' }],
+      path: [{ time: 0, x: 300, y: 600, easing: { type: 'easeInOut' } }],
       zIndex: 10,
     };
     scene.objects.push(obj);
@@ -136,7 +120,6 @@ export function setupSceneUI(opts: SceneUIOptions): {
     refresh();
   });
 
-  // ─── Object list ───
   function refreshObjectList() {
     objectList.innerHTML = '';
     const scene = getScene();
@@ -160,13 +143,40 @@ export function setupSceneUI(opts: SceneUIOptions): {
         refresh();
       };
       div.appendChild(del);
-      div.onclick = () => {
-        onSelectObject(obj.id);
-        refresh();
-      };
+      div.onclick = () => { onSelectObject(obj.id); refresh(); };
       objectList.appendChild(div);
     }
   }
+
+  function refreshClipPanel() {
+    const id = getSelectedObject();
+    if (!id) { clipPanel.style.display = 'none'; return; }
+    const scene = getScene();
+    const obj = scene.objects.find((o) => o.id === id) as SceneCharacterObject | undefined;
+    if (!obj) { clipPanel.style.display = 'none'; return; }
+    clipPanel.style.display = 'block';
+    const char = getStore().project.characters.find((c) => c.id === obj.characterId);
+    if (!char) { objClipSelect.innerHTML = '<option>—</option>'; return; }
+    objClipSelect.innerHTML = '';
+    for (const clipId of Object.keys(char.clips)) {
+      const opt = document.createElement('option');
+      opt.value = clipId;
+      opt.textContent = clipId;
+      if (clipId === (obj.clipId || 'idle')) opt.selected = true;
+      objClipSelect.appendChild(opt);
+    }
+  }
+
+  objClipSelect.addEventListener('change', () => {
+    const id = getSelectedObject();
+    if (!id) return;
+    const scene = getScene();
+    const obj = scene.objects.find((o) => o.id === id) as SceneCharacterObject | undefined;
+    if (!obj) return;
+    obj.clipId = objClipSelect.value;
+    getStore().markDirty();
+    onSceneChanged();
+  });
 
   function refresh() {
     const scene = getScene();
@@ -177,18 +187,18 @@ export function setupSceneUI(opts: SceneUIOptions): {
       mapHeightInput.value = String(mapObj.height);
     }
     refreshObjectList();
+    refreshClipPanel();
   }
 
   refresh();
 
-  // ─── API برای main.ts وقتی کی‌فریم path اضافه می‌شه ───
   (window as any).__addPathKeyframeForSelected = (x: number, y: number) => {
     const id = getSelectedObject();
     if (!id) return false;
     const scene = getScene();
     const obj = scene.objects.find((o) => o.id === id) as SceneCharacterObject | undefined;
     if (!obj) return false;
-    addPathKeyframe(obj, { time: getTime(), x, y, easing: 'easeInOut' });
+    addPathKeyframe(obj, { time: getTime(), x, y, easing: { type: 'easeInOut' } });
     getStore().markDirty();
     return true;
   };

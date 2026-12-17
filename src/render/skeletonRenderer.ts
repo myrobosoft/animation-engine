@@ -74,7 +74,7 @@ export class SkeletonRenderer {
         if (!texture) {
           try {
             texture = await PIXI.Assets.load(dataUrl);
-            this.textureCache.set(imageId, texture);
+            this.textureCache.set(imageId, texture!);
           } catch (err) {
             console.warn('[sprite] load failed', imageId, err);
             continue;
@@ -84,10 +84,10 @@ export class SkeletonRenderer {
         const sprite = new PIXI.Sprite(texture);
         sprite.anchor.set(0, 0.5);
         this.spriteLayer.addChild(sprite);
-        entry = { sprite, imageId, texture };
-        this.boneSprites.set(id, entry);
+        entry = { sprite, imageId, texture: texture! };
+        this.boneSprites.set(id, entry!);
       }
-      const s = entry.sprite;
+      const s = entry!.sprite;
       s.position.set(origin.x + world.start.x, origin.y + world.start.y);
       s.rotation = world.angleWorld + rotation;
       s.scale.set(scale);

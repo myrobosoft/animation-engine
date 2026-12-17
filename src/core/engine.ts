@@ -1,5 +1,4 @@
-// Engine class
-import type { Character } from './types';
+import type { Character, AnimationClip } from './types';
 import { computeWorldBones, type WorldBone } from './skeleton';
 import { sampleClip, type SampledPose } from './animation';
 
@@ -13,8 +12,19 @@ export class AnimationEngine {
     this.character = character;
   }
 
+  get currentClip(): AnimationClip {
+    return this.character.clips[this.character.activeClipId] || Object.values(this.character.clips)[0];
+  }
+
+  setClip(clipId: string): void {
+    if (this.character.clips[clipId]) {
+      this.character.activeClipId = clipId;
+      this.currentTime = 0;
+    }
+  }
+
   getCurrentPose(): Record<string, SampledPose> {
-    return sampleClip(this.character.clip, this.currentTime);
+    return sampleClip(this.currentClip, this.currentTime);
   }
 
   getWorldBones(overrides?: Record<string, { angle?: number; position?: { x: number; y: number } }>): Record<string, WorldBone> {
@@ -29,36 +39,26 @@ export class AnimationEngine {
     return computeWorldBones(this.character.bones, this.character.rootBoneId, merged);
   }
 
-  play(): void {
-    this.playing = true;
-    this.lastTs = 0;
-  }
-
-  pause(): void {
-    this.playing = false;
-  }
-
+  play(): void { this.playing = true; this.lastTs = 0; }
+  pause(): void { this.playing = false; }
   toggle(): boolean {
-    if (this.playing) this.pause();
-    else this.play();
+    if (this.playing) this.pause(); else this.play();
     return this.playing;
   }
 
   update(ts: number): void {
     if (!this.playing) return;
-    if (this.lastTs === 0) {
-      this.lastTs = ts;
-      return;
-    }
+    if (this.lastTs === 0) { this.lastTs = ts; return; }
     const dt = (ts - this.lastTs) / 1000;
     this.lastTs = ts;
     this.currentTime += dt;
 
-    if (this.currentTime > this.character.clip.duration) {
-      if (this.character.clip.loop) {
-        this.currentTime = this.currentTime % this.character.clip.duration;
+    const clip = this.currentClip;
+    if (this.currentTime > clip.duration) {
+      if (clip.loop) {
+        this.currentTime = this.currentTime % clip.duration;
       } else {
-        this.currentTime = this.character.clip.duration;
+        this.currentTime = clip.duration;
         this.playing = false;
       }
     }

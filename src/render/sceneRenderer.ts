@@ -46,7 +46,7 @@ export class SceneRenderer {
           if (!texture) {
             try {
               texture = await PIXI.Assets.load(dataUrl);
-              this.textureCache.set(mapObj.imageId, texture);
+              this.textureCache.set(mapObj.imageId, texture!);
             } catch (err) {
               console.warn('map load failed', err);
               return;

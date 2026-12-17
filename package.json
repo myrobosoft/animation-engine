@@ -1,13 +1,20 @@
 {
   "name": "animation-engine",
   "private": true,
-  "version": "0.7.0",
+  "version": "0.8.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "deploy": "npm run build && npx gh-pages -d dist"
   },
-  "dependencies": { "pixi.js": "^8.6.6" },
-  "devDependencies": { "typescript": "^5.6.3", "vite": "^5.4.10" }
+  "dependencies": {
+    "pixi.js": "^8.6.6"
+  },
+  "devDependencies": {
+    "gh-pages": "^6.1.1",
+    "typescript": "^5.6.3",
+    "vite": "^5.4.10"
+  }
 }

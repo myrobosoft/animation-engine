@@ -15,6 +15,7 @@ import { setupBoneEditor, getLivePose, setLivePose, clearLivePose } from './ui/b
 import { setupSpriteUI } from './ui/spriteUI';
 import { setupHistoryUI } from './ui/historyUI';
 import { setupSceneUI } from './ui/sceneUI';
+import { setupSceneDrag } from './ui/sceneDrag';
 import { setupCameraUI } from './ui/cameraUI';
 import { setupExportUI } from './ui/exportUI';
 import { setupGameExportUI } from './ui/gameExportUI';
@@ -54,7 +55,10 @@ function makeDefaultCharacter(): Character {
 
   return {
     id: 'default', name: 'Default', bones, rootBoneId: 'root',
-    clip: { id: 'idle', name: 'Idle', duration: 2.0, loop: true, keyframes: [kf0, kf1, kf2] },
+    clips: {
+      idle: { id: 'idle', name: 'Idle', duration: 2.0, loop: true, keyframes: [kf0, kf1, kf2] },
+    },
+    activeClipId: 'idle',
     ikChains: createDefaultLegChains(bones),
   };
 }
@@ -122,6 +126,7 @@ function buildEngineFromStore() {
   editorRef?.clearSelection();
   (window as any).__refreshSpriteUI?.();
   refreshKeyframeDots();
+  (window as any).__refreshClipSelector?.();
 }
 
 // ─────────────────────────────────────────
@@ -269,7 +274,7 @@ app.ticker.add(() => {
 
     if (showOnion) {
       const onionFrames: { worldBones: any; color: number; alpha: number }[] = [];
-      const clip = engine.character.clip;
+      const clip = engine.currentClip;
       if (clip.keyframes.length > 0) {
         for (const dt of [-0.1, -0.05, 0.05, 0.1]) {
           let t = engine.currentTime + dt;
@@ -320,12 +325,7 @@ app.ticker.add(() => {
         drawSceneCharactersAtTime(scene, sceneTime);
         const evts = (scene as any).events ?? [];
         const dt = (now - (lastSceneTs || now)) / 1000;
-        eventRuntime?.update(
-          sceneTime - dt,
-          sceneTime,
-          evts,
-          scenePlaying
-        );
+        eventRuntime?.update(sceneTime - dt, sceneTime, evts, scenePlaying);
         if (eventRenderer) {
           const activeEffects = eventRuntime?.getActiveEffects() ?? [];
           eventRenderer.render(activeEffects, app.screen.width, app.screen.height, dt);
@@ -385,7 +385,7 @@ btnAddKey.addEventListener('click', () => {
     const livePose = getLivePose(engine);
     const pose = livePose ?? engine.getCurrentPose();
     const kf = createKeyframe(engine.currentTime, pose);
-    const clip = engine.character.clip;
+    const clip = engine.currentClip;
     const existing = clip.keyframes.findIndex((k) => Math.abs(k.time - engine.currentTime) < 0.001);
     if (existing >= 0) clip.keyframes[existing] = kf;
     else clip.keyframes.push(kf);
@@ -407,7 +407,7 @@ btnAddKey.addEventListener('click', () => {
 btnDeleteKey.addEventListener('click', () => {
   if (mode === 'character') {
     if (selectedKeyframeIndex === null) { toast('اول یک کی‌فریم انتخاب کن', true); return; }
-    const clip = engine.character.clip;
+    const clip = engine.currentClip;
     if (clip.keyframes.length <= 1) { toast('حداقل یک کی‌فریم لازمه', true); return; }
     store.snapshot('delete keyframe');
     clip.keyframes.splice(selectedKeyframeIndex, 1);
@@ -432,9 +432,9 @@ track.addEventListener('click', (e) => {
   const rect = track.getBoundingClientRect();
   const pct = (e.clientX - rect.left) / rect.width;
   if (mode === 'character') {
-    engine.currentTime = Math.max(0, Math.min(1, pct)) * engine.character.clip.duration;
+    engine.currentTime = Math.max(0, Math.min(1, pct)) * engine.currentClip.duration;
     clearLivePose(engine);
-    const clip = engine.character.clip;
+    const clip = engine.currentClip;
     let bestIdx: number | null = null;
     let bestDist = 0.1;
     clip.keyframes.forEach((kf, i) => {
@@ -502,7 +502,7 @@ document.getElementById('btnResetPose')!.addEventListener('click', () => {
 // ─────────────────────────────────────────
 function updateTimelineUI() {
   if (!engine) return;
-  const clip = engine.character.clip;
+  const clip = engine.currentClip;
   const pct = (engine.currentTime / clip.duration) * 100;
   playhead.style.left = `${pct}%`;
   info.textContent = `${engine.currentTime.toFixed(2)}s / ${clip.duration.toFixed(1)}s`;
@@ -544,7 +544,7 @@ function updateSceneTimelineUI() {
 function refreshKeyframeDots() {
   track.querySelectorAll('.keyframe-dot').forEach((el) => el.remove());
   if (!engine) return;
-  const clip = engine.character.clip;
+  const clip = engine.currentClip;
   if (!clip || !clip.keyframes) return;
   clip.keyframes.forEach((kf, i) => {
     const dot = document.createElement('div');
@@ -594,6 +594,36 @@ window.addEventListener('keydown', (e) => {
 await init();
 editorRef = bindEditor();
 
+// ─── UI انتخاب انیمیشن ───
+const clipSelectorContainer = document.createElement('div');
+clipSelectorContainer.style.cssText = 'position:absolute; top:12px; right:12px; background:rgba(15,15,15,0.9); border:1px solid #333; padding:8px; border-radius:6px; z-index:100;';
+clipSelectorContainer.innerHTML = `<label style="font-size:10px; color:#888; display:block; margin-bottom:4px; direction:rtl">انیمیشن فعال</label>
+<select id="clipSelector" style="width:120px; background:#1a1a1a; color:#eee; border:1px solid #444; padding:4px; border-radius:4px; font-family:inherit;"></select>`;
+document.getElementById('viewport')!.appendChild(clipSelectorContainer);
+
+const clipSelector = document.getElementById('clipSelector') as HTMLSelectElement;
+clipSelector.addEventListener('change', (e) => {
+  const id = (e.target as HTMLSelectElement).value;
+  engine.setClip(id);
+  refreshKeyframeDots();
+  store.markDirty();
+});
+
+function refreshClipSelector() {
+  if (!engine || !engine.character) return;
+  clipSelector.innerHTML = '';
+  const clips = engine.character.clips || {};
+  for (const id of Object.keys(clips)) {
+    const opt = document.createElement('option');
+    opt.value = id;
+    opt.textContent = clips[id].name;
+    if (id === engine.character.activeClipId) opt.selected = true;
+    clipSelector.appendChild(opt);
+  }
+}
+(window as any).__refreshClipSelector = refreshClipSelector;
+refreshClipSelector();
+
 setupSpriteUI({
   getStore: () => store,
   getEngine: () => engine,
@@ -618,6 +648,20 @@ setupSceneUI({
   getCharacterIds: () => store.project.characters.map((c) => c.id),
 });
 
+setupSceneDrag({
+  app,
+  getStore: () => store,
+  getScene: getActiveScene,
+  getTime: () => sceneTime,
+  getSelectedObject: () => selectedObjectId,
+  onSelectObject: (id) => { selectedObjectId = id; },
+  getCamera: () => {
+    const cam = sampleCamera(getActiveScene().camera, sceneTime);
+    return { x: cam.x, y: cam.y, zoom: cam.zoom };
+  },
+  onChanged: () => {},
+});
+
 setupCameraUI({
   getStore: () => store,
   getScene: getActiveScene,
@@ -634,8 +678,6 @@ eventUI = setupEventUI({
   getSelectedEvent: () => selectedEventId,
 });
 
-setupGameExportUI(() => store);
-
 setupExportUI({
   app,
   getStore: () => store,
@@ -643,12 +685,14 @@ setupExportUI({
   getSceneRenderer: () => sceneRenderer,
 });
 
+setupGameExportUI(() => store);
+
 ikUI = setupIKUI(() => store, () => engine);
 curveEditor = setupCurveEditor(() => store);
 track.addEventListener('contextmenu', (e) => {
   e.preventDefault();
   if (selectedKeyframeIndex === null) return;
-  const kf = engine.character.clip.keyframes[selectedKeyframeIndex];
+  const kf = engine.currentClip.keyframes[selectedKeyframeIndex];
   curveEditor!.show(kf, (easing) => {
     kf.easing = easing;
     store.markDirty();
@@ -698,7 +742,7 @@ if (btnLoadClips) {
     );
     if (!active) return;
     const clips = getClipsForCharacter(active.id, store.project);
-    if (clips.idle) active.clip = clips.idle;
+    if (clips.idle) active.clips.idle = clips.idle;
     store.markDirty();
     buildEngineFromStore();
     toast(`انیمیشن‌های ${active.name} بارگذاری شد`);
@@ -706,7 +750,7 @@ if (btnLoadClips) {
 }
 
 // expose برای دیباگ
-(window as any).__store = store;
-(window as any).__engine = engine;
+(window as any).__store = store!;
+(window as any).__engine = engine!;
 
-console.log('[ready] v0.7.2 — sample characters + animations + events + IK');
+console.log('[ready] v0.7.2 — sample characters + animations + events + IK + game export');

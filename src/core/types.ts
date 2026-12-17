@@ -32,17 +32,9 @@ export interface Pose {
   position: Vec2;
 }
 
-export type EasingType =
-  | 'linear'
-  | 'easeInOut'
-  | 'easeIn'
-  | 'easeOut'
-  | 'bezier';
+export type EasingType = 'linear' | 'easeInOut' | 'easeIn' | 'easeOut' | 'bezier';
 
-export interface BezierHandle {
-  x1: number; y1: number;
-  x2: number; y2: number;
-}
+export interface BezierHandle { x1: number; y1: number; x2: number; y2: number; }
 
 export interface Easing {
   type: EasingType;
@@ -68,11 +60,11 @@ export interface Character {
   name: string;
   bones: Record<string, Bone>;
   rootBoneId: string;
-  clip: AnimationClip;
+  clips: Record<string, AnimationClip>;
+  activeClipId: string;
   ikChains: IKChain[];
 }
 
-// ─── Scene ───
 export type SceneEventType = 'sound' | 'effect';
 export type EffectKind = 'flash' | 'shake' | 'fade' | 'particles';
 
@@ -95,6 +87,7 @@ export interface SceneCharacterObject {
   type: 'character';
   name: string;
   characterId: string;
+  clipId?: string;
   transform: { x: number; y: number; scale: number; flipX: boolean };
   startTime: number;
   path: PathKeyframe[];
@@ -121,7 +114,11 @@ export interface PathKeyframe {
 export type SceneObject = SceneCharacterObject | SceneMapObject;
 
 export interface CameraKeyframe {
-  time: number; x: number; y: number; zoom: number; easing: Easing;
+  time: number;
+  x: number;
+  y: number;
+  zoom: number;
+  easing: Easing;
 }
 export interface Camera { keyframes: CameraKeyframe[]; }
 
