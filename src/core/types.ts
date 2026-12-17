@@ -1,0 +1,157 @@
+export interface Vec2 { x: number; y: number; }
+
+export interface BoneSprite {
+  imageId: string;
+  scale: number;
+  rotation: number;
+  offset: Vec2;
+}
+
+export interface IKChain {
+  id: string;
+  name: string;
+  boneIds: string[];
+  endBoneId: string;
+  enabled: boolean;
+}
+
+export interface Bone {
+  id: string;
+  name: string;
+  parentId: string | null;
+  length: number;
+  angle: number;
+  position: Vec2;
+  sprite?: BoneSprite;
+  ikControlled?: boolean;
+}
+
+export interface Pose {
+  boneId: string;
+  angle: number;
+  position: Vec2;
+}
+
+export type EasingType =
+  | 'linear'
+  | 'easeInOut'
+  | 'easeIn'
+  | 'easeOut'
+  | 'bezier';
+
+export interface BezierHandle {
+  x1: number; y1: number;
+  x2: number; y2: number;
+}
+
+export interface Easing {
+  type: EasingType;
+  bezier?: BezierHandle;
+}
+
+export interface Keyframe {
+  time: number;
+  poses: Record<string, Pose>;
+  easing: Easing;
+}
+
+export interface AnimationClip {
+  id: string;
+  name: string;
+  duration: number;
+  loop: boolean;
+  keyframes: Keyframe[];
+}
+
+export interface Character {
+  id: string;
+  name: string;
+  bones: Record<string, Bone>;
+  rootBoneId: string;
+  clip: AnimationClip;
+  ikChains: IKChain[];
+}
+
+// ─── Scene ───
+export type SceneEventType = 'sound' | 'effect';
+export type EffectKind = 'flash' | 'shake' | 'fade' | 'particles';
+
+export interface SceneEvent {
+  id: string;
+  type: SceneEventType;
+  name: string;
+  time: number;
+  assetId?: string;
+  effectKind?: EffectKind;
+  duration?: number;
+  intensity?: number;
+  color?: number;
+  targetX?: number;
+  targetY?: number;
+}
+
+export interface SceneCharacterObject {
+  id: string;
+  type: 'character';
+  name: string;
+  characterId: string;
+  transform: { x: number; y: number; scale: number; flipX: boolean };
+  startTime: number;
+  path: PathKeyframe[];
+  zIndex: number;
+}
+
+export interface SceneMapObject {
+  id: string;
+  type: 'map';
+  name: string;
+  imageId: string;
+  width: number;
+  height: number;
+  zIndex: number;
+}
+
+export interface PathKeyframe {
+  time: number;
+  x: number;
+  y: number;
+  easing: Easing;
+}
+
+export type SceneObject = SceneCharacterObject | SceneMapObject;
+
+export interface CameraKeyframe {
+  time: number; x: number; y: number; zoom: number; easing: Easing;
+}
+export interface Camera { keyframes: CameraKeyframe[]; }
+
+export interface Scene {
+  id: string;
+  name: string;
+  duration: number;
+  objects: SceneObject[];
+  camera: Camera;
+  events: SceneEvent[];
+}
+
+export interface ExportSettings {
+  format: 'webm' | 'mp4' | 'gif' | 'png';
+  fps: number;
+  width: number;
+  height: number;
+  bitrate: number;
+}
+
+export interface Project {
+  version: string;
+  id: string;
+  name: string;
+  createdAt: number;
+  updatedAt: number;
+  characters: Character[];
+  activeCharacterId: string;
+  scenes: Scene[];
+  activeSceneId: string;
+  assets: Record<string, string>;
+  exportSettings?: ExportSettings;
+}

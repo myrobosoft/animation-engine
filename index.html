@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Animation Engine v0.7</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; overflow: hidden; }
+    body { background: #1a1a1a; color: #eee; font-family: system-ui, sans-serif; font-size: 14px; }
+    #app { display: flex; flex-direction: column; height: 100vh; }
+    #topbar {
+      height: 44px; background: #111; border-bottom: 1px solid #333;
+      display: flex; align-items: center; padding: 0 12px; gap: 6px;
+      flex-shrink: 0; flex-wrap: wrap;
+    }
+    #topbar .brand { font-weight: 600; color: #4a9eff; margin-left: auto; direction: ltr; }
+    #topbar .divider { width: 1px; height: 22px; background: #333; margin: 0 4px; }
+    #topbar .mode {
+      padding: 4px 10px; background: #222; border-radius: 4px;
+      font-size: 11px; color: #888;
+    }
+    #topbar .mode.active { background: #4a9eff22; color: #4a9eff; border: 1px solid #4a9eff55; }
+    #viewport { flex: 1; position: relative; min-height: 0; overflow: hidden; background: #0a0a0a; }
+    #sidePanel {
+      position: absolute; top: 12px; left: 12px; width: 280px;
+      background: rgba(15, 15, 15, 0.95); border: 1px solid #333;
+      border-radius: 8px; padding: 12px; max-height: calc(100% - 24px);
+      overflow-y: auto; font-size: 12px; z-index: 100;
+    }
+    #sidePanel h3 {
+      font-size: 11px; color: #4a9eff; margin-bottom: 8px;
+      text-transform: uppercase; letter-spacing: 0.5px;
+    }
+    #sidePanel .section {
+      margin-bottom: 14px; padding-bottom: 12px; border-bottom: 1px solid #2a2a2a;
+    }
+    #sidePanel .section:last-child { border-bottom: none; margin-bottom: 0; padding-bottom: 0; }
+    #sidePanel button { width: 100%; margin-bottom: 4px; font-size: 11px; padding: 5px 8px; }
+    #sidePanel .row { display: flex; gap: 4px; margin-bottom: 4px; }
+    #sidePanel .row button { flex: 1; margin-bottom: 0; }
+    #sidePanel .boneInfo {
+      color: #888; font-family: monospace; direction: ltr; font-size: 10px;
+      padding: 4px 6px; background: #0a0a0a; border-radius: 3px;
+      margin-bottom: 6px; word-break: break-all;
+    }
+    #sidePanel input[type="number"], #sidePanel input[type="text"], #sidePanel select {
+      width: 100%; background: #1a1a1a; border: 1px solid #333; color: #eee;
+      padding: 4px 6px; border-radius: 3px; font-family: monospace; font-size: 11px;
+    }
+    #sidePanel label { display: block; color: #888; margin: 4px 0 2px; font-size: 10px; }
+    #sidePanel .objectItem {
+      padding: 6px 8px; background: #1a1a1a; border-radius: 4px;
+      margin-bottom: 3px; cursor: pointer; font-size: 11px;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    #sidePanel .objectItem:hover { background: #252525; }
+    #sidePanel .objectItem.selected { background: #4a9eff22; border: 1px solid #4a9eff55; }
+    #sidePanel .objectItem .del { color: #c44; cursor: pointer; padding: 0 4px; }
+    #timeline {
+      height: 180px; background: #161616; border-top: 2px solid #333;
+      padding: 10px 14px; display: flex; flex-direction: column; gap: 8px;
+      flex-shrink: 0; position: relative;
+    }
+    #controls { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+    button {
+      background: #333; color: #eee; border: 1px solid #444;
+      padding: 6px 12px; border-radius: 4px; cursor: pointer;
+      font-family: inherit; font-size: 13px; transition: background 0.15s;
+    }
+    button:hover { background: #444; }
+    button:active { transform: translateY(1px); }
+    button:disabled { opacity: 0.4; cursor: not-allowed; }
+    button.primary { background: #4a9eff; border-color: #4a9eff; color: #fff; }
+    button.primary:hover { background: #3a8eef; }
+    button.danger { background: #a33; border-color: #a33; }
+    button.success { background: #2a7; border-color: #2a7; }
+    #info { font-size: 12px; color: #888; margin-right: auto; direction: ltr; font-variant-numeric: tabular-nums; }
+    #timelineTrack {
+      flex: 1; background: #0d0d0d; border-radius: 4px; position: relative;
+      cursor: pointer; overflow: hidden; border: 1px solid #2a2a2a;
+    }
+    #playhead {
+      position: absolute; top: 0; bottom: 0; width: 2px;
+      background: #ff4a4a; pointer-events: none; z-index: 10;
+      box-shadow: 0 0 6px #ff4a4a;
+    }
+    .keyframe-dot {
+      position: absolute; top: 50%; width: 12px; height: 12px;
+      background: #4a9eff; border: 2px solid #0d0d0d; border-radius: 50%;
+      transform: translate(-50%, -50%); z-index: 5;
+    }
+    .keyframe-dot.selected { background: #ffcc00; border-color: #fff; box-shadow: 0 0 8px #ffcc00; }
+    .keyframe-dot.camera { background: #ff9a4a; }
+    .keyframe-dot.event { background: #e94a9e; top: 25%; }
+    #help {
+      position: absolute; bottom: 12px; right: 12px;
+      background: rgba(0, 0, 0, 0.7); padding: 8px 12px; border-radius: 6px;
+      font-size: 11px; color: #aaa; line-height: 1.6; pointer-events: none;
+      max-width: 240px; direction: rtl;
+    }
+    #help kbd {
+      background: #333; padding: 1px 5px; border-radius: 3px;
+      font-family: monospace; direction: ltr; display: inline-block;
+    }
+    #toast {
+      position: fixed; bottom: 200px; left: 50%; transform: translateX(-50%);
+      background: #2a7; color: #fff; padding: 8px 16px; border-radius: 6px;
+      font-size: 13px; opacity: 0; transition: opacity 0.3s;
+      pointer-events: none; z-index: 1000; direction: rtl;
+    }
+    #toast.show { opacity: 1; }
+    #toast.error { background: #a33; }
+    #exportModal {
+      position: fixed; inset: 0; background: rgba(0, 0, 0, 0.75);
+      display: none; align-items: center; justify-content: center;
+      z-index: 2000; direction: rtl;
+    }
+    #exportModal.show { display: flex; }
+    #exportModal .modal {
+      background: #1a1a1a; border: 1px solid #333; border-radius: 10px;
+      padding: 20px; width: 420px; max-width: 90vw;
+    }
+    #exportModal h2 { font-size: 16px; color: #4a9eff; margin-bottom: 14px; }
+    #exportModal label { display: block; color: #888; margin: 8px 0 4px; font-size: 11px; }
+    #exportModal input[type="number"], #exportModal select {
+      width: 100%; background: #0a0a0a; border: 1px solid #333; color: #eee;
+      padding: 6px 8px; border-radius: 4px; font-family: monospace; font-size: 12px;
+    }
+    #exportModal .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    #exportModal .actions { display: flex; gap: 8px; margin-top: 16px; justify-content: flex-end; }
+    #exportProgress {
+      margin-top: 12px; padding: 8px; background: #0a0a0a;
+      border-radius: 4px; font-size: 11px; color: #888;
+      font-family: monospace; direction: ltr; display: none;
+    }
+    #exportProgress.show { display: block; }
+    #exportProgress .bar { height: 4px; background: #222; border-radius: 2px; overflow: hidden; margin-top: 6px; }
+    #exportProgress .bar .fill { height: 100%; background: #4a9eff; width: 0%; transition: width 0.15s; }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <div id="topbar">
+      <button id="btnSave" title="Ctrl+S">💾 ذخیره</button>
+      <button id="btnExport">⬇ پروژه</button>
+      <button id="btnImport">⬆ پروژه</button>
+      <button id="btnReset">🔄 ریست</button>
+      <span class="divider"></span>
+      <button id="btnUndo" title="Ctrl+Z" disabled>↶</button>
+      <button id="btnRedo" title="Ctrl+Y" disabled>↷</button>
+      <span class="divider"></span>
+      <button id="btnExportVideo" class="success">🎬 خروجی ویدیو</button>
+      <span class="divider"></span>
+      <button id="btnLoadSample" title="بارگذاری پروژه‌ی نمونه">📦 نمونه</button>
+      <button id="btnLoadClips" title="بارگذاری انیمیشن‌های کتابخانه">🎞 انیمیشن‌ها</button>
+      <span class="divider"></span>
+      <span class="mode active" id="modeChar">🎭 کاراکتر</span>
+      <span class="mode" id="modeScene">🎬 صحنه</span>
+      <span class="brand">v0.7</span>
+    </div>
+
+    <div id="viewport">
+      <div id="sidePanel">
+        <div id="panelChar">
+          <div class="section">
+            <h3>🎨 اسپرایت استخوان</h3>
+            <div class="boneInfo" id="selectedBoneInfo">هیچ استخوانی انتخاب نشده</div>
+            <input type="file" id="spriteUpload" accept="image/*" style="display:none" />
+            <button id="btnUploadSprite">📷 آپلود تصویر</button>
+            <button id="btnRemoveSprite" disabled>🗑 حذف تصویر</button>
+            <label>مقیاس:</label>
+            <input type="number" id="spriteScale" value="1" step="0.1" min="0.1" max="10" />
+            <label>چرخش (درجه):</label>
+            <input type="number" id="spriteRotation" value="0" step="5" />
+          </div>
+          <div class="section">
+            <h3>📚 کتابخانه Pose</h3>
+            <button data-pose="idle">🧍 ایستاده</button>
+            <button data-pose="walk">🚶 راه رفتن</button>
+            <button data-pose="run">🏃 دویدن</button>
+            <button data-pose="jump">🦘 پرش</button>
+            <button data-pose="wave">👋 دست تکون</button>
+          </div>
+          <div class="section">
+            <h3>⚡ ابزار</h3>
+            <div class="row">
+              <button id="btnMirror">↔ قرینه</button>
+              <button id="btnCopyPose">📋 کپی</button>
+            </div>
+            <div class="row">
+              <button id="btnPastePose" disabled>📌 چسباندن</button>
+              <button id="btnResetPose">↺ پوز پایه</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="panelScene" style="display:none">
+          <div class="section">
+            <h3>🗺 نقشه</h3>
+            <input type="file" id="mapUpload" accept="image/*" style="display:none" />
+            <button id="btnUploadMap">🖼 آپلود نقشه</button>
+            <button id="btnRemoveMap" disabled>🗑 حذف نقشه</button>
+            <label>عرض (px):</label>
+            <input type="number" id="mapWidth" value="1920" min="100" />
+            <label>ارتفاع (px):</label>
+            <input type="number" id="mapHeight" value="1080" min="100" />
+          </div>
+          <div class="section">
+            <h3>🎭 کاراکترها</h3>
+            <button id="btnAddCharacterObj">+ افزودن کاراکتر</button>
+            <div id="objectList"></div>
+          </div>
+          <div class="section">
+            <h3>🎥 دوربین</h3>
+            <div class="row">
+              <button id="btnAddCameraKey">+ کی‌فریم دوربین</button>
+            </div>
+            <div class="row">
+              <button id="btnPreviewCamera">▶ پیش‌نمایش</button>
+              <button id="btnResetCamera">↺ ریست</button>
+            </div>
+            <label>زوم:</label>
+            <input type="number" id="cameraZoom" value="1" step="0.1" min="0.1" max="5" />
+            <label>مدت صحنه (ثانیه):</label>
+            <input type="number" id="sceneDuration" value="2" step="0.5" min="0.5" max="60" />
+          </div>
+        </div>
+      </div>
+
+      <div id="help">
+        <div><kbd>Space</kbd> پخش/توقف</div>
+        <div><kbd>K</kbd> کی‌فریم</div>
+        <div><kbd>O</kbd> Onion</div>
+        <div><kbd>Ctrl+Z</kbd> برگشت</div>
+      </div>
+    </div>
+
+    <div id="timeline">
+      <div id="controls">
+        <button id="btnPlay" class="primary">▶ پخش</button>
+        <button id="btnAddKey">+ کی‌فریم</button>
+        <button id="btnDeleteKey">- حذف</button>
+        <button id="btnOnionSkin">👻 Onion</button>
+        <span id="info">0.00s / 2.0s</span>
+      </div>
+      <div id="timelineTrack">
+        <div id="playhead"></div>
+      </div>
+    </div>
+  </div>
+
+  <input id="fileInput" type="file" accept=".animproj,.json" style="display:none" />
+  <div id="toast"></div>
+
+  <div id="exportModal">
+    <div class="modal">
+      <h2>🎬 خروجی ویدیو</h2>
+      <div class="row2">
+        <div>
+          <label>فرمت</label>
+          <select id="expFormat">
+            <option value="webm">WebM (VP9)</option>
+            <option value="mp4">MP4 (H.264)</option>
+            <option value="gif">GIF</option>
+            <option value="png">PNG Sequence</option>
+          </select>
+        </div>
+        <div>
+          <label>FPS</label>
+          <select id="expFps">
+            <option value="24">24</option>
+            <option value="30" selected>30</option>
+            <option value="60">60</option>
+          </select>
+        </div>
+      </div>
+      <div class="row2">
+        <div>
+          <label>عرض (px)</label>
+          <input type="number" id="expWidth" value="1280" min="64" max="4096" step="2" />
+        </div>
+        <div>
+          <label>ارتفاع (px)</label>
+          <input type="number" id="expHeight" value="720" min="64" max="4096" step="2" />
+        </div>
+      </div>
+      <label>کیفیت (bitrate)</label>
+      <select id="expQuality">
+        <option value="2000000">پایین (2 Mbps)</option>
+        <option value="5000000" selected>متوسط (5 Mbps)</option>
+        <option value="10000000">بالا (10 Mbps)</option>
+      </select>
+      <div id="exportProgress">
+        <div id="exportStatus">آماده...</div>
+        <div class="bar"><div class="fill" id="exportFill"></div></div>
+      </div>
+      <div class="actions">
+        <button id="btnExportCancel">انصراف</button>
+        <button id="btnExportStart" class="primary">شروع خروجی</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>
