@@ -44,6 +44,7 @@ export function setupIKUI(
     <button id="btnClearIK">پاک کردن targetها</button>
     <button id="btnSnapIKToFeet">Target روی پا</button>
     <div id="ikInfo" class="boneInfo">غیرفعال</div>
+    <div id="ikChainList"></div>
   `;
   // اضافه به پنل کاراکتر
   const charPanel = document.getElementById('panelChar');
@@ -53,6 +54,7 @@ export function setupIKUI(
   const btnClear = section.querySelector('#btnClearIK') as HTMLButtonElement;
   const btnSnap = section.querySelector('#btnSnapIKToFeet') as HTMLButtonElement;
   const info = section.querySelector('#ikInfo') as HTMLDivElement;
+  const chainList = section.querySelector('#ikChainList') as HTMLDivElement;
 
   btnToggle.addEventListener('click', () => {
     enabled = !enabled;
@@ -88,6 +90,41 @@ export function setupIKUI(
     const targets = getIKTargets(engine);
     if (!enabled) { info.textContent = 'غیرفعال'; return; }
     info.textContent = `${targets.length} target — ${engine.character.ikChains.length} chain`;
+    renderChainList();
+  }
+
+  function renderChainList() {
+    const engine = getEngine();
+    chainList.innerHTML = '';
+    for (const chain of engine.character.ikChains) {
+      const row = document.createElement('div');
+      row.style.cssText = 'display:flex; align-items:center; gap:4px; margin-bottom:3px;';
+
+      const checkbox = document.createElement('input');
+      checkbox.type = 'checkbox';
+      checkbox.checked = chain.enabled;
+      checkbox.title = 'فعال/غیرفعال (IK/FK)';
+      checkbox.addEventListener('change', () => {
+        chain.enabled = checkbox.checked;
+        getStore().markDirty();
+      });
+
+      const label = document.createElement('span');
+      label.textContent = chain.name;
+      label.style.cssText = 'flex:1; font-size:10px;';
+
+      const solver = document.createElement('select');
+      solver.style.cssText = 'width:70px; font-size:10px;';
+      solver.innerHTML = '<option value="twoBone">2-Bone</option><option value="ccd">CCD</option>';
+      solver.value = chain.solver ?? (chain.boneIds.length > 2 ? 'ccd' : 'twoBone');
+      solver.addEventListener('change', () => {
+        chain.solver = solver.value as 'twoBone' | 'ccd';
+        getStore().markDirty();
+      });
+
+      row.append(checkbox, label, solver);
+      chainList.appendChild(row);
+    }
   }
 
   return {

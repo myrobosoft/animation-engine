@@ -1,18 +1,24 @@
 import type { Project, Character } from './types';
 import { CURRENT_VERSION } from './serialization';
-import { makeStickman, makeFullHuman, makeRobot, makeBird } from './sampleCharacters';
+import { makeStickman, makeFullHuman, makeRobot, makeBird, makePixelHero } from './sampleCharacters';
 import { getAllSampleClips } from './sampleAnimations';
 import { makeSampleScene, makeSampleMapDataUrl } from './sampleScene';
+import { attachPixelHeroSprites, makePixelHeroAssets } from './pixelSprites';
 
 export function buildSampleProject(): Project {
   const now = Date.now();
-  const characters: Character[] = [makeStickman(), makeFullHuman(), makeRobot(), makeBird()];
+  const characters: Character[] = [makeStickman(), makeFullHuman(), makeRobot(), makeBird(), makePixelHero()];
+  const pixelHero = characters[4];
+  attachPixelHeroSprites(pixelHero);
   for (const c of characters) {
     c.clips = getAllSampleClips(c);
     c.activeClipId = 'idle';
   }
   const mapAssetId = 'img_sample_map';
-  const assets: Record<string, string> = { [mapAssetId]: makeSampleMapDataUrl() };
+  const assets: Record<string, string> = {
+    [mapAssetId]: makeSampleMapDataUrl(),
+    ...makePixelHeroAssets(),
+  };
   const scene = makeSampleScene(characters[1], characters[2], mapAssetId);
   return {
     version: CURRENT_VERSION, id: crypto.randomUUID?.() ?? `sample_${now}`,

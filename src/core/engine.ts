@@ -1,12 +1,20 @@
 import type { Character, AnimationClip } from './types';
 import { computeWorldBones, type WorldBone } from './skeleton';
-import { sampleClip, type SampledPose } from './animation';
+import { blendPoses, ease, sampleClip, type SampledPose } from './animation';
+
+interface CrossfadeState {
+  fromClipId: string;
+  fromTime: number;
+  elapsed: number;
+  duration: number;
+}
 
 export class AnimationEngine {
   character: Character;
   currentTime = 0;
   playing = false;
   private lastTs = 0;
+  private crossfade: CrossfadeState | null = null;
 
   constructor(character: Character) {
     this.character = character;
@@ -20,11 +28,41 @@ export class AnimationEngine {
     if (this.character.clips[clipId]) {
       this.character.activeClipId = clipId;
       this.currentTime = 0;
+      this.crossfade = null;
     }
   }
 
+  /** تغییر نرم کلیپ با محو شدن از انیمیشن فعلی به انیمیشن جدید */
+  crossfadeTo(clipId: string, duration = 0.25): void {
+    if (!this.character.clips[clipId] || clipId === this.character.activeClipId) return;
+    if (duration <= 0) {
+      this.setClip(clipId);
+      return;
+    }
+    this.crossfade = {
+      fromClipId: this.character.activeClipId,
+      fromTime: this.currentTime,
+      elapsed: 0,
+      duration,
+    };
+    this.character.activeClipId = clipId;
+    this.currentTime = 0;
+  }
+
+  get isCrossfading(): boolean {
+    return this.crossfade !== null;
+  }
+
   getCurrentPose(): Record<string, SampledPose> {
-    return sampleClip(this.currentClip, this.currentTime);
+    const pose = sampleClip(this.currentClip, this.currentTime);
+    if (!this.crossfade) return pose;
+
+    const fromClip = this.character.clips[this.crossfade.fromClipId];
+    if (!fromClip) return pose;
+
+    const fromPose = sampleClip(fromClip, this.crossfade.fromTime + this.crossfade.elapsed);
+    const weight = ease(this.crossfade.elapsed / this.crossfade.duration, { type: 'easeInOut' });
+    return blendPoses(fromPose, pose, weight);
   }
 
   getWorldBones(overrides?: Record<string, { angle?: number; position?: { x: number; y: number } }>): Record<string, WorldBone> {
@@ -47,10 +85,18 @@ export class AnimationEngine {
   }
 
   update(ts: number): void {
-    if (!this.playing) return;
     if (this.lastTs === 0) { this.lastTs = ts; return; }
-    const dt = (ts - this.lastTs) / 1000;
+    const dt = Math.min(0.1, (ts - this.lastTs) / 1000);
     this.lastTs = ts;
+
+    if (this.crossfade) {
+      this.crossfade.elapsed += dt;
+      if (this.crossfade.elapsed >= this.crossfade.duration) {
+        this.crossfade = null;
+      }
+    }
+
+    if (!this.playing) return;
     this.currentTime += dt;
 
     const clip = this.currentClip;

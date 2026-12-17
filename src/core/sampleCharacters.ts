@@ -85,6 +85,27 @@ export function makeBird(): Character {
   return { id: 'char_bird', name: 'Bird', bones, rootBoneId: 'root', clips: {}, activeClipId: 'idle', ikChains: [] };
 }
 
+export function makePixelHero(): Character {
+  const bones = makeBones([
+    { id: 'root', name: 'root', parentId: null,   length: 0,  angle: 0,              position: { x: 0, y: 0 } },
+    { id: 'body', name: 'body', parentId: 'root', length: 60, angle: -Math.PI / 2,   position: { x: 0, y: 0 } },
+    { id: 'head', name: 'head', parentId: 'body', length: 24, angle: 0,              position: { x: 0, y: 0 } },
+    { id: 'armL', name: 'armL', parentId: 'body', length: 36, angle: Math.PI / 2 + 0.25, position: { x: 0, y: -44 } },
+    { id: 'armR', name: 'armR', parentId: 'body', length: 36, angle: Math.PI / 2 - 0.25, position: { x: 0, y: -44 } },
+    { id: 'legL', name: 'legL', parentId: 'root', length: 40, angle: Math.PI / 2 + 0.1,  position: { x: -8, y: 60 } },
+    { id: 'legR', name: 'legR', parentId: 'root', length: 40, angle: Math.PI / 2 - 0.1,  position: { x: 8, y: 60 } },
+  ]);
+  return {
+    id: 'char_pixelhero',
+    name: 'Pixel Hero',
+    bones,
+    rootBoneId: 'root',
+    clips: {},
+    activeClipId: 'idle',
+    ikChains: [],
+  };
+}
+
 export function getAllSampleCharacters(): Character[] {
-  return [makeStickman(), makeFullHuman(), makeRobot(), makeBird()];
+  return [makeStickman(), makeFullHuman(), makeRobot(), makeBird(), makePixelHero()];
 }

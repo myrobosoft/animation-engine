@@ -19,6 +19,7 @@ export class SkeletonRenderer {
 
   constructor(container: PIXI.Container, getAsset: (id: string) => string | undefined) {
     this.getAsset = getAsset;
+    this.spriteLayer.sortableChildren = true;
     container.addChild(this.onionGfx);     // پشت همه
     container.addChild(this.spriteLayer);
     container.addChild(this.gfx);
@@ -64,7 +65,7 @@ export class SkeletonRenderer {
       const world = worldBones[id];
       if (!world || world.length === 0) continue;
       activeIds.add(id);
-      const { imageId, scale, rotation, offset } = bone.sprite;
+      const { imageId, scale, rotation, offset, pivot, zIndex } = bone.sprite;
       const dataUrl = this.getAsset(imageId);
       if (!dataUrl) continue;
 
@@ -82,12 +83,14 @@ export class SkeletonRenderer {
         }
         if (entry) entry.sprite.destroy();
         const sprite = new PIXI.Sprite(texture);
-        sprite.anchor.set(0, 0.5);
+        sprite.anchor.set(pivot?.x ?? 0, pivot?.y ?? 0.5);
         this.spriteLayer.addChild(sprite);
         entry = { sprite, imageId, texture: texture! };
         this.boneSprites.set(id, entry!);
       }
       const s = entry!.sprite;
+      s.anchor.set(pivot?.x ?? 0, pivot?.y ?? 0.5);
+      s.zIndex = zIndex ?? 0;
       s.position.set(origin.x + world.start.x, origin.y + world.start.y);
       s.rotation = world.angleWorld + rotation;
       s.scale.set(scale);

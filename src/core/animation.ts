@@ -124,3 +124,41 @@ export function createKeyframe(
   }
   return { time, poses, easing };
 }
+
+/** ترکیب دو پوز با وزن w (۰ = from، ۱ = to) با کوتاه‌ترین مسیر زاویه */
+export function blendPoses(
+  from: Record<string, SampledPose>,
+  to: Record<string, SampledPose>,
+  weight: number
+): Record<string, SampledPose> {
+  const w = Math.max(0, Math.min(1, weight));
+  const out: Record<string, SampledPose> = {};
+  const ids = new Set([...Object.keys(from), ...Object.keys(to)]);
+
+  for (const id of ids) {
+    const a = from[id];
+    const b = to[id];
+    if (!a && b) {
+      out[id] = { angle: b.angle, position: { ...b.position } };
+      continue;
+    }
+    if (a && !b) {
+      out[id] = { angle: a.angle, position: { ...a.position } };
+      continue;
+    }
+    if (!a || !b) continue;
+
+    let diff = b.angle - a.angle;
+    while (diff > Math.PI) diff -= Math.PI * 2;
+    while (diff < -Math.PI) diff += Math.PI * 2;
+
+    out[id] = {
+      angle: a.angle + diff * w,
+      position: {
+        x: a.position.x + (b.position.x - a.position.x) * w,
+        y: a.position.y + (b.position.y - a.position.y) * w,
+      },
+    };
+  }
+  return out;
+}

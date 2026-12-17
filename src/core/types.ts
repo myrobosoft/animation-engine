@@ -5,6 +5,13 @@ export interface BoneSprite {
   scale: number;
   rotation: number;
   offset: Vec2;
+  pivot?: Vec2;
+  zIndex?: number;
+}
+
+export interface BoneConstraint {
+  minAngle?: number;
+  maxAngle?: number;
 }
 
 export interface IKChain {
@@ -13,6 +20,9 @@ export interface IKChain {
   boneIds: string[];
   endBoneId: string;
   enabled: boolean;
+  solver?: 'twoBone' | 'ccd';
+  iterations?: number;
+  pole?: Vec2 | null;
 }
 
 export interface Bone {
@@ -24,6 +34,7 @@ export interface Bone {
   position: Vec2;
   sprite?: BoneSprite;
   ikControlled?: boolean;
+  constraint?: BoneConstraint;
 }
 
 export interface Pose {

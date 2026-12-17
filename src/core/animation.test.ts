@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createKeyframe, ease, findKeyframePair, sampleClip } from './animation';
+import { blendPoses, createKeyframe, ease, findKeyframePair, sampleClip } from './animation';
 import type { AnimationClip } from './types';
 
 const pose = (angle: number) => ({ bone: { angle, position: { x: angle, y: 0 } } });
@@ -48,5 +48,24 @@ describe('sampleClip', () => {
 
   it('throws for clips without keyframes', () => {
     expect(() => sampleClip({ ...clip, keyframes: [] }, 0)).toThrow();
+  });
+});
+
+describe('blendPoses', () => {
+  it('interpolates positions and uses the shortest angle path', () => {
+    const from = { bone: { angle: 3, position: { x: 0, y: 0 } } };
+    const to = { bone: { angle: -3, position: { x: 10, y: 20 } } };
+    const mid = blendPoses(from, to, 0.5);
+    expect(Math.abs(mid.bone.angle)).toBeGreaterThan(3);
+    expect(mid.bone.position.x).toBeCloseTo(5);
+    expect(mid.bone.position.y).toBeCloseTo(10);
+  });
+
+  it('keeps bones that exist in only one pose', () => {
+    const from = { a: { angle: 0, position: { x: 0, y: 0 } } };
+    const to = { b: { angle: 1, position: { x: 1, y: 1 } } };
+    const out = blendPoses(from, to, 0.5);
+    expect(out.a.angle).toBe(0);
+    expect(out.b.angle).toBe(1);
   });
 });

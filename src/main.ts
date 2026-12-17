@@ -22,7 +22,7 @@ import { setupGameExportUI } from './ui/gameExportUI';
 import { setupIKUI, getIKTargets, clearIKTargets } from './ui/ikUI';
 import { setupCurveEditor } from './ui/curveEditor';
 import { applyPoseTemplate } from './core/poseLibrary';
-import { createDefaultLegChains, solveTwoBoneIK } from './core/ik';
+import { createDefaultLegChains, solveIK } from './core/ik';
 import { EventRuntime } from './core/eventRuntime';
 import { EventRenderer } from './render/eventRenderer';
 import { setupEventUI } from './ui/eventUI';
@@ -262,7 +262,7 @@ app.ticker.add(() => {
       for (const target of ikTargets) {
         const chain = engine.character.ikChains.find((c) => c.id === target.chainId);
         if (!chain || !chain.enabled) continue;
-        const angles = solveTwoBoneIK(baseWorld, chain, target, engine.character.bones);
+        const angles = solveIK(baseWorld, chain, target, engine.character.bones);
         for (const [boneId, angle] of Object.entries(angles)) {
           overrides[boneId] = { ...(overrides[boneId] ?? {}), angle };
         }
@@ -598,13 +598,16 @@ editorRef = bindEditor();
 const clipSelectorContainer = document.createElement('div');
 clipSelectorContainer.style.cssText = 'position:absolute; top:12px; right:12px; background:rgba(15,15,15,0.9); border:1px solid #333; padding:8px; border-radius:6px; z-index:100;';
 clipSelectorContainer.innerHTML = `<label style="font-size:10px; color:#888; display:block; margin-bottom:4px; direction:rtl">انیمیشن فعال</label>
-<select id="clipSelector" style="width:120px; background:#1a1a1a; color:#eee; border:1px solid #444; padding:4px; border-radius:4px; font-family:inherit;"></select>`;
+<select id="clipSelector" style="width:120px; background:#1a1a1a; color:#eee; border:1px solid #444; padding:4px; border-radius:4px; font-family:inherit;"></select>
+<label style="font-size:10px; color:#888; display:block; margin:6px 0 2px; direction:rtl">Crossfade (ثانیه)</label>
+<input id="crossfadeDur" type="number" value="0.25" step="0.05" min="0" max="2" style="width:120px; background:#1a1a1a; color:#eee; border:1px solid #444; padding:4px; border-radius:4px;" />`;
 document.getElementById('viewport')!.appendChild(clipSelectorContainer);
 
 const clipSelector = document.getElementById('clipSelector') as HTMLSelectElement;
 clipSelector.addEventListener('change', (e) => {
   const id = (e.target as HTMLSelectElement).value;
-  engine.setClip(id);
+  const cf = parseFloat((document.getElementById('crossfadeDur') as HTMLInputElement).value) || 0;
+  engine.crossfadeTo(id, cf);
   refreshKeyframeDots();
   store.markDirty();
 });
