@@ -171,6 +171,8 @@ export interface ExportSettings {
   width: number;
   height: number;
   bitrate: number;
+  crf?: number;
+  encoder?: 'auto' | 'ffmpeg' | 'mediarecorder';
 }
 
 export interface PixelHeroPalette {

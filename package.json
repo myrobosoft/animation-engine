@@ -14,6 +14,8 @@
     "format": "prettier --write 'src/**/*.ts'"
   },
   "dependencies": {
+    "@ffmpeg/ffmpeg": "^0.12.15",
+    "@ffmpeg/util": "^0.12.2",
     "pixi.js": "^8.6.6"
   },
   "devDependencies": {

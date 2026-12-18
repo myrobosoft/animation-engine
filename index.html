@@ -334,6 +334,12 @@
           </select>
         </div>
       </div>
+      <label>روش انکود ویدیو</label>
+      <select id="expEncoder">
+        <option value="auto" selected>خودکار (ffmpeg.wasm برای MP4)</option>
+        <option value="ffmpeg">ffmpeg.wasm — H.264 با کیفیت بالا</option>
+        <option value="mediarecorder">ضبط سریع مرورگر</option>
+      </select>
       <div class="row2">
         <div>
           <label>عرض (px)</label>
@@ -346,10 +352,15 @@
       </div>
       <label>کیفیت (bitrate)</label>
       <select id="expQuality">
-        <option value="2000000">پایین (2 Mbps)</option>
-        <option value="5000000" selected>متوسط (5 Mbps)</option>
-        <option value="10000000">بالا (10 Mbps)</option>
+        <option value="2000000">پایین (2 Mbps / CRF 28)</option>
+        <option value="5000000" selected>متوسط (5 Mbps / CRF 23)</option>
+        <option value="10000000">بالا (10 Mbps / CRF 20)</option>
+        <option value="20000000">بسیار بالا (20 Mbps / CRF 16)</option>
       </select>
+      <p style="font-size:11px;color:#888;margin-top:8px;line-height:1.6">
+        ffmpeg.wasm فریم‌به‌فریم رندر می‌کند و خروجی H.264 با کیفیت بالا می‌دهد؛ بار اول هستهٔ آن از اینترنت دانلود می‌شود
+        و خروجی‌گیری از زمان واقعی صحنه طول می‌کشد.
+      </p>
       <div id="exportProgress">
         <div id="exportStatus">آماده...</div>
         <div class="bar"><div class="fill" id="exportFill"></div></div>

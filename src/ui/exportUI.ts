@@ -1,7 +1,9 @@
 import type { Application } from 'pixi.js';
 import type { ProjectStore } from '../core/projectStore';
-import type { Scene, ExportSettings } from '../core/types';
+import type { ExportSettings, Scene } from '../core/types';
+import { encodeMp4, terminateFfmpeg } from '../core/ffmpegEncoder';
 import { encodeGif, type GifFrame } from '../core/gifExporter';
+import { frameFormatFor, normalizeVideoSettings, qualityPresetFor } from '../core/videoSettings';
 
 export interface ExportUIOptions {
   app: Application;
@@ -9,6 +11,8 @@ export interface ExportUIOptions {
   getScene: () => Scene;
   getSceneRenderer: () => any;
 }
+
+type VideoFormat = 'webm' | 'mp4';
 
 export function setupExportUI(opts: ExportUIOptions): void {
   const { app, getStore, getScene, getSceneRenderer } = opts;
@@ -18,6 +22,7 @@ export function setupExportUI(opts: ExportUIOptions): void {
   const btnCancel = document.getElementById('btnExportCancel') as HTMLButtonElement;
   const btnStart = document.getElementById('btnExportStart') as HTMLButtonElement;
   const formatSel = document.getElementById('expFormat') as HTMLSelectElement;
+  const encoderSel = document.getElementById('expEncoder') as HTMLSelectElement;
   const fpsSel = document.getElementById('expFps') as HTMLSelectElement;
   const widthIn = document.getElementById('expWidth') as HTMLInputElement;
   const heightIn = document.getElementById('expHeight') as HTMLInputElement;
@@ -28,6 +33,7 @@ export function setupExportUI(opts: ExportUIOptions): void {
 
   let cancelRequested = false;
   let exporting = false;
+  let usingFfmpeg = false;
 
   function openModal() {
     const settings = getStore().project.exportSettings;
@@ -37,7 +43,9 @@ export function setupExportUI(opts: ExportUIOptions): void {
       widthIn.value = String(settings.width);
       heightIn.value = String(settings.height);
       qualitySel.value = String(settings.bitrate);
+      encoderSel.value = settings.encoder ?? 'auto';
     }
+    updateEncoderAvailability();
     modal.classList.add('show');
     progressDiv.classList.remove('show');
   }
@@ -46,16 +54,25 @@ export function setupExportUI(opts: ExportUIOptions): void {
     modal.classList.remove('show');
   }
 
-  function setProgress(pct: number, status: string) {
+  function setProgress(percent: number, status: string) {
     progressDiv.classList.add('show');
     statusEl.textContent = status;
-    fillEl.style.width = `${Math.min(100, Math.max(0, pct))}%`;
+    fillEl.style.width = `${Math.min(100, Math.max(0, percent))}%`;
   }
 
+  function updateEncoderAvailability() {
+    encoderSel.disabled = formatSel.value !== 'mp4';
+  }
+
+  formatSel.addEventListener('change', updateEncoderAvailability);
   btnOpen.addEventListener('click', openModal);
   btnCancel.addEventListener('click', () => {
     if (exporting) {
       cancelRequested = true;
+      if (usingFfmpeg) {
+        terminateFfmpeg();
+        usingFfmpeg = false;
+      }
       setProgress(0, 'در حال لغو...');
     } else {
       closeModal();
@@ -69,22 +86,28 @@ export function setupExportUI(opts: ExportUIOptions): void {
     btnStart.disabled = true;
     btnCancel.textContent = 'لغو';
 
-    const format = formatSel.value as 'webm' | 'mp4' | 'gif' | 'png';
-    const fps = parseInt(fpsSel.value);
-    const width = parseInt(widthIn.value);
-    const height = parseInt(heightIn.value);
+    const format = formatSel.value as ExportSettings['format'];
+    const encoder = encoderSel.value as NonNullable<ExportSettings['encoder']>;
     const bitrate = parseInt(qualitySel.value);
+    const preset = qualityPresetFor(bitrate);
+    const { fps, width, height } = normalizeVideoSettings({
+      fps: parseInt(fpsSel.value),
+      width: parseInt(widthIn.value),
+      height: parseInt(heightIn.value),
+      bitrate,
+    });
 
-    const settings: ExportSettings = { format, fps, width, height, bitrate };
     const store = getStore();
-    store.project.exportSettings = settings;
+    store.project.exportSettings = { format, fps, width, height, bitrate, crf: preset.crf, encoder };
     store.markDirty();
 
     try {
       if (format === 'gif' || format === 'png') {
         await exportGifOrPng(format, fps, width, height);
+      } else if (format === 'mp4' && encoder !== 'mediarecorder') {
+        await exportMp4WithFfmpeg(fps, width, height, bitrate, preset.crf);
       } else {
-        await exportVideo(format, fps, width, height, bitrate);
+        await exportWithMediaRecorder(format, fps, width, height, bitrate);
       }
       setProgress(100, '✓ تمام شد');
       setTimeout(() => {
@@ -95,110 +118,159 @@ export function setupExportUI(opts: ExportUIOptions): void {
       }, 800);
     } catch (err) {
       console.error(err);
-      if (!cancelRequested) {
+      if (cancelRequested) {
+        setProgress(0, 'خروجی لغو شد');
+      } else if (format === 'mp4' && encoder === 'auto') {
+        toast(`ffmpeg.wasm در دسترس نبود؛ ضبط سریع اجرا می‌شود. ${(err as Error).message}`, true);
+        try {
+          await exportWithMediaRecorder('mp4', fps, width, height, bitrate);
+          setProgress(100, '✓ تمام شد (ضبط سریع)');
+        } catch (fallbackError) {
+          console.error(fallbackError);
+          setProgress(0, `✗ خطا: ${(fallbackError as Error).message}`);
+        }
+      } else {
         setProgress(0, `✗ خطا: ${(err as Error).message}`);
       }
       exporting = false;
       btnStart.disabled = false;
       btnCancel.textContent = 'انصراف';
+    } finally {
+      usingFfmpeg = false;
     }
   });
 
-  // ─── WebM / MP4 با MediaRecorder ───
-  async function exportVideo(
-    format: 'webm' | 'mp4',
+  function makeTargetCanvas(width: number, height: number): HTMLCanvasElement {
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    return canvas;
+  }
+
+  async function renderFrameInto(
+    time: number,
+    ctx: CanvasRenderingContext2D,
+    width: number,
+    height: number
+  ): Promise<void> {
+    const scene = getScene();
+    await getSceneRenderer().syncMap(scene);
+    await (window as any).__renderSceneAtTime(app, getStore().project, scene, time);
+    (window as any).__drawSceneCharactersAtTime?.(scene, time);
+    const source = app.renderer.extract.canvas(app.stage) as HTMLCanvasElement;
+    ctx.clearRect(0, 0, width, height);
+    ctx.drawImage(source, 0, 0, width, height);
+  }
+
+  // ─── MP4 با ffmpeg.wasm (H.264 با کیفیت CRF) ───
+  async function exportMp4WithFfmpeg(
+    fps: number,
+    width: number,
+    height: number,
+    bitrate: number,
+    crf: number
+  ) {
+    const scene = getScene();
+    if (typeof MediaRecorder === 'undefined') {
+      throw new Error('ضبط ویدیوی مرورگر پشتیبانی نمی‌شود؛ از ffmpeg.wasm استفاده کنید');
+    }
+    const totalFrames = Math.max(1, Math.ceil(scene.duration * fps));
+    const canvas = makeTargetCanvas(width, height);
+    const ctx = canvas.getContext('2d')!;
+    const frameFormat = frameFormatFor(width, height);
+
+    const oldW = app.renderer.width;
+    const oldH = app.renderer.height;
+    app.renderer.resize(width, height);
+    usingFfmpeg = true;
+    setProgress(0, 'آماده‌سازی ffmpeg.wasm...');
+
+    try {
+      const blob = await encodeMp4({
+        totalFrames,
+        fps,
+        crf,
+        bitrate,
+        frameFormat,
+        getFrame: async (frameIndex) => {
+          await renderFrameInto((frameIndex / totalFrames) * scene.duration, ctx, width, height);
+          const image = await canvasToBlob(canvas, frameFormat.mime, frameFormat.quality);
+          return new Uint8Array(await image.arrayBuffer());
+        },
+        onProgress: (ratio, message) => setProgress(ratio * 100, message),
+        shouldCancel: () => cancelRequested,
+      });
+      if (cancelRequested) return;
+      downloadBlob(blob, `${sceneFileName(scene)}_${width}x${height}.mp4`);
+    } finally {
+      usingFfmpeg = false;
+      app.renderer.resize(oldW, oldH);
+    }
+  }
+
+  // ─── WebM / MP4 با MediaRecorder و زمان‌بندی واقعی فریم‌ها ───
+  async function exportWithMediaRecorder(
+    format: VideoFormat,
     fps: number,
     width: number,
     height: number,
     bitrate: number
   ) {
     const scene = getScene();
-    setProgress(0, 'ستاپ...');
-
-    // ۱. canvas آفلاین
-    const canvas = document.createElement('canvas');
-    canvas.width = width;
-    canvas.height = height;
+    const totalFrames = Math.max(1, Math.ceil(scene.duration * fps));
+    const canvas = makeTargetCanvas(width, height);
     const ctx = canvas.getContext('2d')!;
 
-    // ۲. MIME
-    const preferred = format === 'mp4' ? 'video/mp4;codecs=avc1' : 'video/webm;codecs=vp9';
-    const fallback = format === 'mp4' ? 'video/mp4' : 'video/webm';
-    const mime = MediaRecorder.isTypeSupported(preferred) ? preferred
-      : MediaRecorder.isTypeSupported(fallback) ? fallback : 'video/webm';
-    const extension = mime.includes('mp4') ? 'mp4' : 'webm';
-
-    // ۳. stream از canvas با frameRate دلخواه
-    const stream = canvas.captureStream(0); // 0 = manual
-    const track = stream.getVideoTracks()[0] as any;
+    const { mime, extension } = pickRecorderMime(format);
+    const stream = canvas.captureStream(fps);
     const recorder = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: bitrate });
     const chunks: Blob[] = [];
-    recorder.ondataavailable = (e) => { if (e.data.size > 0) chunks.push(e.data); };
-
-    const donePromise = new Promise<Blob>((resolve, reject) => {
+    recorder.ondataavailable = (event) => {
+      if (event.data.size > 0) chunks.push(event.data);
+    };
+    const finished = new Promise<Blob>((resolve, reject) => {
       recorder.onstop = () => resolve(new Blob(chunks, { type: mime }));
-      recorder.onerror = (e: any) => reject(e.error ?? new Error('recording failed'));
+      recorder.onerror = (event: any) => reject(event.error ?? new Error('ضبط ویدیو ناموفق بود'));
     });
 
-    recorder.start(100);
-
-    // ۴. تنظیم اندازه‌ی رندر Pixi
     const oldW = app.renderer.width;
     const oldH = app.renderer.height;
     app.renderer.resize(width, height);
+    setProgress(0, 'شروع ضبط...');
 
-    // ۵. رندر فریم‌به‌فریم
-    const totalFrames = Math.ceil(scene.duration * fps);
-    for (let frame = 0; frame <= totalFrames; frame++) {
-      if (cancelRequested) break;
-      const t = (frame / totalFrames) * scene.duration;
-
-      // اعمال رندر scene در زمان t
-      await (window as any).__renderSceneAtTime(app, getStore().project, scene, t);
-      await getSceneRenderer().syncMap(scene);
-      (window as any).__drawSceneCharactersAtTime?.(scene, t);
-
-      // extract و کشیدن در canvas
-      const src = app.renderer.extract.canvas(app.stage) as HTMLCanvasElement;
-      ctx.clearRect(0, 0, width, height);
-      ctx.drawImage(src, 0, 0, width, height);
-
-      // ثبت فریم در stream
-      if (track.requestFrame) {
-        track.requestFrame();
-      } else {
-        // fallback: canvas.captureStream(fps) لازم بود، اما دوباره امتحان
+    try {
+      recorder.start(250);
+      const frameDuration = 1000 / fps;
+      const started = performance.now();
+      for (let frame = 0; frame <= totalFrames; frame++) {
+        if (cancelRequested) break;
+        const delay = started + frame * frameDuration - performance.now();
+        if (delay > 0) await sleep(delay);
+        await renderFrameInto((frame / totalFrames) * scene.duration, ctx, width, height);
+        setProgress((frame / totalFrames) * 90, `ضبط فریم ${frame + 1} / ${totalFrames + 1}`);
       }
+      await sleep(Math.max(120, frameDuration));
+      recorder.stop();
 
-      setProgress((frame / totalFrames) * 95, `فریم ${frame + 1} / ${totalFrames}`);
-
-      if (frame % 2 === 0) await new Promise((r) => setTimeout(r, 0));
+      if (cancelRequested) {
+        stream.getTracks().forEach((track) => track.stop());
+        return;
+      }
+      const blob = await finished;
+      downloadBlob(blob, `${sceneFileName(scene)}.${extension}`);
+    } finally {
+      if (recorder.state !== 'inactive') recorder.stop();
+      stream.getTracks().forEach((track) => track.stop());
+      app.renderer.resize(oldW, oldH);
     }
-
-    // ۶. برگرداندن اندازه
-    app.renderer.resize(oldW, oldH);
-
-    recorder.stop();
-    if (cancelRequested) { stream.getTracks().forEach((t) => t.stop()); return; }
-    const blob = await donePromise;
-
-    // ۷. دانلود
-    downloadBlob(blob, `scene.${extension}`);
   }
 
   // ─── GIF / PNG ───
-  async function exportGifOrPng(
-    format: 'gif' | 'png',
-    fps: number,
-    width: number,
-    height: number
-  ) {
+  async function exportGifOrPng(format: 'gif' | 'png', fps: number, width: number, height: number) {
     const scene = getScene();
     setProgress(0, 'ستاپ...');
 
-    const canvas = document.createElement('canvas');
-    canvas.width = width;
-    canvas.height = height;
+    const canvas = makeTargetCanvas(width, height);
     const ctx = canvas.getContext('2d')!;
 
     const oldW = app.renderer.width;
@@ -209,31 +281,24 @@ export function setupExportUI(opts: ExportUIOptions): void {
     const gifFrames: GifFrame[] = [];
     const pngs: Blob[] = [];
 
-    for (let frame = 0; frame <= totalFrames; frame++) {
-      if (cancelRequested) break;
-      const t = (frame / totalFrames) * scene.duration;
+    try {
+      for (let frame = 0; frame <= totalFrames; frame++) {
+        if (cancelRequested) break;
+        await renderFrameInto((frame / totalFrames) * scene.duration, ctx, width, height);
 
-      await (window as any).__renderSceneAtTime(app, getStore().project, scene, t);
-      await getSceneRenderer().syncMap(scene);
-      (window as any).__drawSceneCharactersAtTime?.(scene, t);
+        if (format === 'gif') {
+          const imageData = ctx.getImageData(0, 0, width, height);
+          gifFrames.push({ data: imageData.data, width, height });
+        } else {
+          pngs.push(await canvasToBlob(canvas, 'image/png'));
+        }
 
-      const src = app.renderer.extract.canvas(app.stage) as HTMLCanvasElement;
-      ctx.clearRect(0, 0, width, height);
-      ctx.drawImage(src, 0, 0, width, height);
-
-      if (format === 'gif') {
-        const imgData = ctx.getImageData(0, 0, width, height);
-        gifFrames.push({ data: imgData.data, width, height });
-      } else {
-        const blob = await canvasToBlob(canvas);
-        pngs.push(blob);
+        setProgress((frame / totalFrames) * 40, `فریم ${frame + 1} / ${totalFrames}`);
+        if (frame % 2 === 0) await sleep(0);
       }
-
-      setProgress((frame / totalFrames) * 40, `فریم ${frame + 1} / ${totalFrames}`);
-      if (frame % 2 === 0) await new Promise((r) => setTimeout(r, 0));
+    } finally {
+      app.renderer.resize(oldW, oldH);
     }
-
-    app.renderer.resize(oldW, oldH);
 
     if (cancelRequested) return;
 
@@ -241,36 +306,56 @@ export function setupExportUI(opts: ExportUIOptions): void {
       const blob = await encodeGif(
         gifFrames,
         { width, height, delayMs: 1000 / fps, loop: true },
-        (pct) => setProgress(40 + pct * 0.6, `انکودینگ GIF... ${pct.toFixed(0)}%`)
+        (percent) => setProgress(40 + percent * 0.6, `انکودینگ GIF... ${percent.toFixed(0)}%`)
       );
       downloadBlob(blob, 'scene.gif');
-    } else {
-      // zip ساده؟ برای سادگی، فریم اول رو دانلود می‌کنیم یا همه رو به‌صورت جدا
-      // بهتر: دانلود فریم اول به‌عنوان پیش‌نمایش
-      if (pngs.length > 0) {
-        downloadBlob(pngs[0], 'frame_0000.png');
-        toast(`PNG sequence: ${pngs.length} فریم رندر شد (اولی دانلود شد). برای ZIP، فعلاً محدودیت داریم.`, true);
-      }
+    } else if (pngs.length > 0) {
+      downloadBlob(pngs[0], 'frame_0000.png');
+      toast(`PNG sequence: ${pngs.length} فریم رندر شد (اولی دانلود شد).`, true);
     }
+  }
+
+  function pickRecorderMime(format: VideoFormat): { mime: string; extension: string } {
+    const candidates =
+      format === 'mp4'
+        ? ['video/mp4;codecs=avc1.42E01E', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm']
+        : ['video/webm;codecs=vp9', 'video/webm', 'video/mp4'];
+    const mime = candidates.find((type) => MediaRecorder.isTypeSupported(type)) ?? 'video/webm';
+    return { mime, extension: mime.includes('mp4') ? 'mp4' : 'webm' };
+  }
+
+  function sceneFileName(scene: Scene): string {
+    const safe = scene.name.replace(/[^\w-]+/g, '_').replace(/^_+|_+$/g, '');
+    return safe || 'scene';
+  }
+
+  function sleep(ms: number): Promise<void> {
+    return new Promise((resolve) => setTimeout(resolve, ms));
   }
 
   function downloadBlob(blob: Blob, filename: string) {
     const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = filename;
-    a.click();
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = filename;
+    anchor.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
-  function canvasToBlob(canvas: HTMLCanvasElement): Promise<Blob> {
-    return new Promise((resolve) => canvas.toBlob((b) => resolve(b!), 'image/png'));
+  function canvasToBlob(canvas: HTMLCanvasElement, type: string, quality?: number): Promise<Blob> {
+    return new Promise((resolve, reject) =>
+      canvas.toBlob(
+        (blob) => (blob ? resolve(blob) : reject(new Error('ساخت تصویر از بوم ناموفق بود'))),
+        type,
+        quality
+      )
+    );
   }
 
-  function toast(msg: string, isError = false) {
-    const el = document.getElementById('toast')!;
-    el.textContent = msg;
-    el.className = 'show' + (isError ? ' error' : '');
-    setTimeout(() => (el.className = ''), 3000);
+  function toast(message: string, isError = false) {
+    const element = document.getElementById('toast')!;
+    element.textContent = message;
+    element.className = 'show' + (isError ? ' error' : '');
+    setTimeout(() => (element.className = ''), 4000);
   }
 }
