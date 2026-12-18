@@ -1,7 +1,8 @@
 import type {
   Scene, SceneCharacterObject, SceneMapObject, Character,
-  CameraKeyframe, SceneEvent, Easing
+  CameraKeyframe, SceneEvent, Easing, TileMap,
 } from './types';
+import { createTileMap } from './tileMap';
 
 const DEFAULT_EASING: Easing = { type: 'easeInOut' };
 
@@ -38,6 +39,46 @@ export function makeSampleMapDataUrl(): string {
   return `data:image/svg+xml;base64,${btoa(binary)}`;
 }
 
+/**
+ * نقشهٔ کاشی نمونه برای دموی ۱۰ ثانیه‌ای:
+ * یک نوار زمین چمنی در میدگراند، آب در پس‌زمینه با پارالاکس ۰٫۵،
+ * و چند بوته در فورگراند. ردیف‌های ۱۰ تا ۱۵ زمین قابل راه‌رفتن‌اند.
+ */
+export function makeSampleTileMap(): TileMap {
+  const map = createTileMap(32, 18, 32);
+  const { columns, layers } = map;
+
+  const setRow = (layerId: 'background' | 'midground' | 'foreground', row: number, tile: number, from = 0, to = columns - 1) => {
+    const cells = layers[layerId].cells;
+    for (let col = from; col <= to; col++) cells[row * columns + col] = tile;
+  };
+
+  // پس‌زمینه: آب (tile 5) در ردیف‌های ۱۳-۱۴ با پارالاکس ۰٫۵
+  setRow('background', 13, 5);
+  setRow('background', 14, 5);
+
+  // میدگراند: زمین چمن (tile 1) + خاک (tile 2) زیرش
+  setRow('midground', 10, 1);
+  setRow('midground', 11, 1);
+  setRow('midground', 12, 2);
+  setRow('midground', 13, 2);
+
+  // فورگراند: چند بوته/سنگ پراکنده (tile 3) نزدیک لبه‌ها
+  layers.foreground.cells[9 * columns + 3] = 3;
+  layers.foreground.cells[9 * columns + 4] = 3;
+  layers.foreground.cells[9 * columns + 20] = 3;
+  layers.foreground.cells[9 * columns + 21] = 3;
+  layers.foreground.cells[9 * columns + 28] = 3;
+
+  // لایهٔ برخورد: فقط ردیف‌های زمین (۱۰ تا ۱۳) مانع‌اند
+  const collision = layers.collision.cells;
+  for (let row = 10; row <= 13; row++) {
+    for (let col = 0; col < columns; col++) collision[row * columns + col] = 1;
+  }
+
+  return map;
+}
+
 export function makeSampleScene(
   mainChar: Character,
   secondChar: Character,
@@ -53,19 +94,23 @@ export function makeSampleScene(
     zIndex: 0,
   };
 
+  // دموی ۱۰ ثانیه‌ای: قهرمان از چپ به راست راه می‌رود، می‌پرد و برمی‌گردد.
   const hero: SceneCharacterObject = {
     id: 'obj_hero',
     type: 'character',
     name: 'Hero',
     characterId: mainChar.id,
     clipId: 'walk',
-    transform: { x: 400, y: 800, scale: 1.2, flipX: false },
+    transform: { x: 300, y: 760, scale: 1.2, flipX: false },
     startTime: 0,
     zIndex: 10,
     path: [
-      { time: 0.0, x: 400, y: 800, easing: { type: 'easeInOut' } },
-      { time: 2.5, x: 900, y: 800, easing: { type: 'easeInOut' } },
-      { time: 5.0, x: 1500, y: 800, easing: { type: 'easeInOut' } },
+      { time: 0.0, x: 300, y: 760, easing: { type: 'easeInOut' } },
+      { time: 2.5, x: 760, y: 760, easing: { type: 'easeInOut' } },
+      { time: 4.0, x: 980, y: 640, easing: { type: 'easeOut' } },   // جهش
+      { time: 5.2, x: 1180, y: 760, easing: { type: 'easeIn' } },
+      { time: 7.5, x: 1500, y: 760, easing: { type: 'easeInOut' } },
+      { time: 10.0, x: 1500, y: 760, easing: { type: 'easeInOut' } },
     ],
   };
 
@@ -75,21 +120,26 @@ export function makeSampleScene(
     name: 'Friend',
     characterId: secondChar.id,
     clipId: 'wave',
-    transform: { x: 1200, y: 820, scale: 1.0, flipX: true },
+    transform: { x: 1550, y: 770, scale: 1.0, flipX: true },
     startTime: 0,
     zIndex: 11,
     path: [
-      { time: 0.0, x: 1200, y: 820, easing: { type: 'easeInOut' } },
-      { time: 2.0, x: 1500, y: 820, easing: { type: 'easeInOut' } },
-      { time: 4.0, x: 1200, y: 820, easing: { type: 'easeInOut' } },
+      { time: 0.0, x: 1550, y: 770, easing: { type: 'easeInOut' } },
+      { time: 3.0, x: 1550, y: 770, easing: { type: 'easeInOut' } },
+      { time: 5.0, x: 1480, y: 770, easing: { type: 'easeInOut' } },
+      { time: 7.0, x: 1550, y: 770, easing: { type: 'easeInOut' } },
+      { time: 10.0, x: 1550, y: 770, easing: { type: 'easeInOut' } },
     ],
   };
 
+  // دوربین: تعقیب قهرمان با زوم تدریجی و یک shake هنگام جهش
   const camera: CameraKeyframe[] = [
     { time: 0.0, x: 400, y: 700, zoom: 1.0, easing: DEFAULT_EASING },
-    { time: 2.5, x: 800, y: 700, zoom: 0.9, easing: DEFAULT_EASING },
-    { time: 5.0, x: 1400, y: 700, zoom: 1.15, easing: DEFAULT_EASING },
-    { time: 6.0, x: 1500, y: 700, zoom: 1.0, easing: DEFAULT_EASING },
+    { time: 2.5, x: 800, y: 700, zoom: 0.95, easing: DEFAULT_EASING },
+    { time: 4.0, x: 980, y: 660, zoom: 1.15, easing: DEFAULT_EASING },
+    { time: 5.2, x: 1180, y: 700, zoom: 1.05, easing: DEFAULT_EASING },
+    { time: 7.5, x: 1450, y: 700, zoom: 1.1, easing: DEFAULT_EASING },
+    { time: 10.0, x: 1450, y: 700, zoom: 1.0, easing: DEFAULT_EASING },
   ];
 
   const events: SceneEvent[] = [
@@ -104,12 +154,41 @@ export function makeSampleScene(
       color: 0xffffff,
     },
     {
+      id: 'evt_shake_jump',
+      type: 'effect',
+      name: 'Shake Jump',
+      time: 4.0,
+      effectKind: 'shake',
+      duration: 0.5,
+      intensity: 0.8,
+    },
+    {
+      id: 'evt_particles_land',
+      type: 'effect',
+      name: 'Particles Land',
+      time: 5.2,
+      effectKind: 'particles',
+      duration: 0.8,
+      intensity: 0.9,
+      color: 0xffcc44,
+    },
+    {
+      id: 'evt_flash_meet',
+      type: 'effect',
+      name: 'Flash Meet',
+      time: 7.5,
+      effectKind: 'flash',
+      duration: 0.3,
+      intensity: 0.5,
+      color: 0xffffff,
+    },
+    {
       id: 'evt_fade_outro',
       type: 'effect',
       name: 'Fade Outro',
-      time: 5.5,
+      time: 9.2,
       effectKind: 'fade',
-      duration: 0.6,
+      duration: 0.8,
       intensity: 0.9,
       color: 0x000000,
     },
@@ -117,10 +196,11 @@ export function makeSampleScene(
 
   return {
     id: `scene_sample_${Date.now()}`,
-    name: 'Sample Scene',
-    duration: 6.0,
+    name: 'Sample Scene — 10s Demo',
+    duration: 10.0,
     objects: [mapObj, hero, friend],
     camera: { keyframes: camera },
     events,
+    tileMap: makeSampleTileMap(),
   };
 }
