@@ -15,6 +15,7 @@ export class SkeletonRenderer {
   private spriteLayer = new PIXI.Container();
   private boneSprites = new Map<string, SpriteEntry>();
   private textureCache = new Map<string, PIXI.Texture>();
+  private spriteCacheVersion = 0;
   private getAsset: (id: string) => string | undefined;
 
   constructor(container: PIXI.Container, getAsset: (id: string) => string | undefined) {
@@ -33,7 +34,9 @@ export class SkeletonRenderer {
     hoveredBoneId: string | null,
     showSkeleton = true
   ): Promise<void> {
+    const version = this.spriteCacheVersion;
     await this.syncSprites(bones, worldBones, origin);
+    if (version !== this.spriteCacheVersion) return;
     this.renderSkeleton(worldBones, origin, hoveredBoneId, showSkeleton);
   }
 
@@ -59,6 +62,7 @@ export class SkeletonRenderer {
     worldBones: Record<string, WorldBone>,
     origin: { x: number; y: number }
   ): Promise<void> {
+    const version = this.spriteCacheVersion;
     const activeIds = new Set<string>();
     for (const [id, bone] of Object.entries(bones)) {
       if (!bone.sprite) continue;
@@ -75,18 +79,21 @@ export class SkeletonRenderer {
         if (!texture) {
           try {
             texture = await PIXI.Assets.load(dataUrl);
+            if (version !== this.spriteCacheVersion) return;
             this.textureCache.set(imageId, texture!);
           } catch (err) {
             console.warn('[sprite] load failed', imageId, err);
             continue;
           }
+          entry = this.boneSprites.get(id);
         }
-        if (entry) entry.sprite.destroy();
-        const sprite = new PIXI.Sprite(texture);
-        sprite.anchor.set(pivot?.x ?? 0, pivot?.y ?? 0.5);
-        this.spriteLayer.addChild(sprite);
-        entry = { sprite, imageId, texture: texture! };
-        this.boneSprites.set(id, entry!);
+        if (!entry || entry.imageId !== imageId) {
+          if (entry) entry.sprite.destroy();
+          const sprite = new PIXI.Sprite(texture);
+          this.spriteLayer.addChild(sprite);
+          entry = { sprite, imageId, texture: texture! };
+          this.boneSprites.set(id, entry);
+        }
       }
       const s = entry!.sprite;
       s.anchor.set(pivot?.x ?? 0, pivot?.y ?? 0.5);
@@ -135,6 +142,7 @@ export class SkeletonRenderer {
   }
 
   clearSpriteCache(): void {
+    this.spriteCacheVersion++;
     for (const entry of this.boneSprites.values()) entry.sprite.destroy();
     this.boneSprites.clear();
     this.textureCache.clear();

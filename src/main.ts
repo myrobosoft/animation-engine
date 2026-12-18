@@ -13,6 +13,7 @@ import { getLastProjectId } from './core/storage';
 import { setupStorageUI } from './ui/storageUI';
 import { setupBoneEditor, getLivePose, setLivePose, clearLivePose } from './ui/boneEditor';
 import { setupSpriteUI } from './ui/spriteUI';
+import { setupCharacterPaletteUI } from './ui/characterPaletteUI';
 import { setupHistoryUI } from './ui/historyUI';
 import { setupSceneUI } from './ui/sceneUI';
 import { setupSceneDrag } from './ui/sceneDrag';
@@ -106,6 +107,7 @@ let scenePlaying = false;
 let lastSceneTs = 0;
 let ikUI: ReturnType<typeof setupIKUI> | null = null;
 let curveEditor: ReturnType<typeof setupCurveEditor> | null = null;
+let refreshCharacterPalette: (() => void) | undefined = undefined;
 
 function getActiveScene(): Scene {
   return store.project.scenes.find((s) => s.id === store.project.activeSceneId)!;
@@ -127,6 +129,7 @@ function buildEngineFromStore() {
   (window as any).__refreshSpriteUI?.();
   refreshKeyframeDots();
   (window as any).__refreshClipSelector?.();
+  refreshCharacterPalette?.();
 }
 
 // ─────────────────────────────────────────
@@ -631,8 +634,17 @@ setupSpriteUI({
   getStore: () => store,
   getEngine: () => engine,
   getSelectedBone: () => selectedBoneId,
-  onSpriteChanged: () => {},
+  onSpriteChanged: () => refreshCharacterPalette?.(),
 });
+
+refreshCharacterPalette = setupCharacterPaletteUI(
+  () => store,
+  () => {
+    charRenderer.clearSpriteCache();
+    buildEngineFromStore();
+  },
+  () => charRenderer.clearSpriteCache()
+);
 
 setupHistoryUI(() => store, () => {
   charRenderer.clearSpriteCache();

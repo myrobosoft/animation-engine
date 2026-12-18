@@ -165,6 +165,23 @@
       <div id="sidePanel">
         <div id="panelChar">
           <div class="section">
+            <label for="characterSelector">کاراکتر فعال</label>
+            <select id="characterSelector"></select>
+          </div>
+          <div class="section" id="pixelHeroPalette" hidden>
+            <h3>🎨 پالت کاراکتر پیکسلی</h3>
+            <div class="row">
+              <label>پوست <input type="color" id="paletteSkin" /></label>
+              <label>پیراهن <input type="color" id="paletteShirt" /></label>
+            </div>
+            <div class="row">
+              <label>شلوار <input type="color" id="palettePants" /></label>
+              <label>چکمه <input type="color" id="paletteBoots" /></label>
+            </div>
+            <label>مو <input type="color" id="paletteHair" /></label>
+            <button type="button" id="resetPixelHeroPalette">بازگرداندن رنگ‌های پیش‌فرض</button>
+          </div>
+          <div class="section">
             <h3>🎨 اسپرایت استخوان</h3>
             <div class="boneInfo" id="selectedBoneInfo">هیچ استخوانی انتخاب نشده</div>
             <input type="file" id="spriteUpload" accept="image/*" style="display:none" />

@@ -1,4 +1,4 @@
-import type { Character } from './types';
+import type { Character, PixelHeroPalette, Project } from './types';
 
 function svgToDataUrl(svg: string): string {
   const utf8 = new TextEncoder().encode(svg);
@@ -14,40 +14,68 @@ function pixels(width: number, height: number, rects: [number, number, number, n
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" shape-rendering="crispEdges">${body}</svg>`;
 }
 
-const SKIN = '#f2c49b';
-const SKIN_SHADE = '#d9a273';
-const SHIRT = '#3b82f6';
-const SHIRT_DARK = '#2563eb';
-const PANTS = '#1e3a8a';
-const BOOTS = '#4b3621';
-const HAIR = '#3b2a1a';
+export const DEFAULT_PIXEL_HERO_PALETTE: Readonly<PixelHeroPalette> = {
+  skin: '#f2c49b',
+  shirt: '#3b82f6',
+  pants: '#1e3a8a',
+  boots: '#4b3621',
+  hair: '#3b2a1a',
+};
+
+const HERO_ASSET_IDS = new Set(['px_body', 'px_head', 'px_arm', 'px_leg']);
 const OUTLINE = '#111827';
 
-export function makePixelHeroAssets(): Record<string, string> {
+export function getPixelHeroPalette(palette?: PixelHeroPalette): PixelHeroPalette {
+  const colors = { ...DEFAULT_PIXEL_HERO_PALETTE };
+  for (const key of Object.keys(colors) as (keyof PixelHeroPalette)[]) {
+    const value = palette?.[key];
+    if (typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value)) colors[key] = value.toLowerCase();
+  }
+  return colors;
+}
+
+function shade(color: string, base: string, shaded: string): string {
+  const channels = [1, 3, 5].map((offset) => {
+    const channel = (hex: string) => parseInt(hex.slice(offset, offset + 2), 16);
+    return Math.round((channel(color) * channel(shaded)) / channel(base)).toString(16).padStart(2, '0');
+  });
+  return `#${channels.join('')}`;
+}
+
+export function usesPixelHeroSprites(character: Character, assets: Project['assets']): boolean {
+  return Object.values(character.bones).some(({ sprite }) =>
+    sprite && HERO_ASSET_IDS.has(sprite.imageId) && Object.prototype.hasOwnProperty.call(assets, sprite.imageId)
+  );
+}
+
+export function makePixelHeroAssets(palette?: PixelHeroPalette): Record<string, string> {
+  const { skin, shirt, pants, boots, hair } = getPixelHeroPalette(palette);
+  const skinShade = shade(skin, DEFAULT_PIXEL_HERO_PALETTE.skin, '#d9a273');
+  const shirtShade = shade(shirt, DEFAULT_PIXEL_HERO_PALETTE.shirt, '#2563eb');
   return {
     px_body: svgToDataUrl(pixels(60, 24, [
       [0, 0, 60, 24, OUTLINE],
-      [2, 2, 56, 20, SHIRT],
-      [2, 14, 56, 8, SHIRT_DARK],
-      [46, 4, 8, 4, SKIN_SHADE],
+      [2, 2, 56, 20, shirt],
+      [2, 14, 56, 8, shirtShade],
+      [46, 4, 8, 4, skinShade],
     ])),
     px_head: svgToDataUrl(pixels(24, 24, [
       [0, 0, 24, 24, OUTLINE],
-      [2, 2, 20, 20, SKIN],
-      [2, 2, 20, 6, HAIR],
+      [2, 2, 20, 20, skin],
+      [2, 2, 20, 6, hair],
       [6, 10, 4, 4, OUTLINE],
       [14, 10, 4, 4, OUTLINE],
-      [8, 17, 8, 2, SKIN_SHADE],
+      [8, 17, 8, 2, skinShade],
     ])),
     px_arm: svgToDataUrl(pixels(36, 12, [
       [0, 0, 36, 12, OUTLINE],
-      [2, 2, 24, 8, SHIRT],
-      [26, 2, 8, 8, SKIN],
+      [2, 2, 24, 8, shirt],
+      [26, 2, 8, 8, skin],
     ])),
     px_leg: svgToDataUrl(pixels(40, 12, [
       [0, 0, 40, 12, OUTLINE],
-      [2, 2, 28, 8, PANTS],
-      [30, 2, 8, 8, BOOTS],
+      [2, 2, 28, 8, pants],
+      [30, 2, 8, 8, boots],
     ])),
   };
 }

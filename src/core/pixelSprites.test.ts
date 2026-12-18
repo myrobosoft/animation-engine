@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { makePixelHero } from './sampleCharacters';
-import { attachPixelHeroSprites, makePixelHeroAssets } from './pixelSprites';
+import { attachPixelHeroSprites, DEFAULT_PIXEL_HERO_PALETTE, makePixelHeroAssets } from './pixelSprites';
+import { createProject, deserialize, serialize } from './serialization';
 
 describe('pixel hero sprites', () => {
   it('generates SVG data URLs for every body part', () => {
@@ -18,5 +19,20 @@ describe('pixel hero sprites', () => {
     expect(hero.bones.head.sprite?.pivot).toEqual({ x: 0, y: 0.5 });
     expect(hero.bones.head.sprite?.zIndex).toBe(3);
     expect(hero.bones.legL.sprite?.zIndex).toBe(0);
+  });
+
+  it('preserves the recolored sprite and palette when a project is reopened', () => {
+    const character = makePixelHero();
+    attachPixelHeroSprites(character);
+    const project = createProject('Palette test', character);
+    project.pixelHeroPalette = { ...DEFAULT_PIXEL_HERO_PALETTE, shirt: '#ff8800' };
+    project.assets = makePixelHeroAssets(project.pixelHeroPalette);
+
+    const restored = deserialize(serialize(project));
+    const bodyId = restored.characters[0].bones.body.sprite!.imageId;
+    const bodySvg = atob(restored.assets[bodyId].split(',')[1]);
+    expect(restored.pixelHeroPalette?.shirt).toBe('#ff8800');
+    expect(bodySvg).toContain('fill="#ff8800"');
+    expect(restored.assets.px_head).toBe(makePixelHeroAssets().px_head);
   });
 });

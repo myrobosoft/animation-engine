@@ -14,6 +14,7 @@ export class History {
   }
 
   push(json: string, label: string): void {
+    if (this.stack[this.cursor]?.json === json) return;
     // اگر کاربرها بعد از undo دوباره تغییر دادن، شاخه‌ی redo رو پاک کن
     if (this.cursor < this.stack.length - 1) {
       this.stack = this.stack.slice(0, this.cursor + 1);

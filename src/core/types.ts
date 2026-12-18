@@ -150,6 +150,14 @@ export interface ExportSettings {
   bitrate: number;
 }
 
+export interface PixelHeroPalette {
+  skin: string;
+  shirt: string;
+  pants: string;
+  boots: string;
+  hair: string;
+}
+
 export interface Project {
   version: string;
   id: string;
@@ -161,5 +169,6 @@ export interface Project {
   scenes: Scene[];
   activeSceneId: string;
   assets: Record<string, string>;
+  pixelHeroPalette?: PixelHeroPalette;
   exportSettings?: ExportSettings;
 }

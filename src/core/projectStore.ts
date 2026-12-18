@@ -18,7 +18,7 @@ export class ProjectStore {
   }
 
   snapshot(label: string): void {
-    this.history.push(serialize(this.project), label);
+    this.history.push(JSON.stringify(this.project), label);
   }
 
   undo(): boolean {

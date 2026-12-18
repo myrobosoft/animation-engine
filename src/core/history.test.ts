@@ -29,4 +29,16 @@ describe('History', () => {
     expect(history.undo()).toBe('b');
     expect(history.undo()).toBeNull();
   });
+
+  it('steps through consecutive edits that both record their starting state', () => {
+    const history = new History();
+    history.push('blue', 'before first edit');
+    history.push('red', 'after first edit');
+    history.push('red', 'before second edit');
+    history.push('green', 'after second edit');
+    expect(history.undo()).toBe('red');
+    expect(history.undo()).toBe('blue');
+    expect(history.redo()).toBe('red');
+    expect(history.redo()).toBe('green');
+  });
 });
