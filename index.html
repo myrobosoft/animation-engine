@@ -49,6 +49,18 @@
       padding: 4px 6px; border-radius: 3px; font-family: monospace; font-size: 11px;
     }
     #sidePanel label { display: block; color: #888; margin: 4px 0 2px; font-size: 10px; }
+    #tileMapDialog {
+      margin: auto; padding: 16px; color: #eee; background: #181b23; border: 1px solid #434a59;
+      border-radius: 8px; width: min(900px, 96vw); max-height: 94vh; overflow: auto;
+    }
+    #tileMapDialog::backdrop { background: #0009; }
+    .tileToolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0; }
+    #tileParallax { width: 5em; }
+    #tilePalette button[aria-pressed="true"] { outline: 2px solid #76bdff; }
+    #tileCanvas {
+      display: block; width: 100%; height: auto; margin-top: 10px; touch-action: none;
+      image-rendering: pixelated; cursor: crosshair;
+    }
     #sidePanel .objectItem {
       padding: 6px 8px; background: #1a1a1a; border-radius: 4px;
       margin-bottom: 3px; cursor: pointer; font-size: 11px;
@@ -244,6 +256,7 @@
         <div id="panelScene" style="display:none">
           <div class="section">
             <h3>🗺 نقشه</h3>
+            <button type="button" id="openTileEditor">ویرایش نقشهٔ کاشی‌محور</button>
             <input type="file" id="mapUpload" accept="image/*" style="display:none" />
             <button id="btnUploadMap">🖼 آپلود نقشه</button>
             <button id="btnRemoveMap" disabled>🗑 حذف نقشه</button>
@@ -348,6 +361,26 @@
     </div>
   </div>
 
+  <dialog id="tileMapDialog" aria-labelledby="tileEditorTitle">
+    <h2 id="tileEditorTitle">ویرایش نقشهٔ کاشی‌محور</h2>
+    <div class="tileToolbar">
+      <label>لایه
+        <select id="tileLayer">
+          <option value="background">پس‌زمینه</option>
+          <option value="midground" selected>میانی</option>
+          <option value="foreground">پیش‌زمینه</option>
+          <option value="collision">برخورد</option>
+        </select>
+      </label>
+      <label>ضریب پارالاکس <input id="tileParallax" type="number" min="0" max="2" step="0.1" /></label>
+      <button type="button" id="tileUndo">واگرد</button>
+      <button type="button" id="tileRedo">انجام دوباره</button>
+      <form method="dialog"><button type="submit">بازگشت به صحنه</button></form>
+    </div>
+    <div id="tilePalette" class="tileToolbar" aria-label="پالت کاشی"></div>
+    <p>یک کاشی را انتخاب کنید و روی شبکه بکشید. هر حرکت قلم یک مرحلهٔ واگرد است.</p>
+    <canvas id="tileCanvas" aria-label="شبکهٔ نقشهٔ کاشی‌محور"></canvas>
+  </dialog>
   <script type="module" src="/src/main.ts"></script>
 </body>
 </html>

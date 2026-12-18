@@ -132,11 +132,11 @@
 ### هفته ۲: نقشه واقعی + خروجی MP4
 
 #### روز ۱-۳: Tile editor
-- [ ] **Tile-based map** (مثل PXE)
-- [ ] **Tile palette** (آجر، چمن، آب، ...)
-- [ ] **لایه‌بندی** (background, midground, foreground)
-- [ ] **پارالاکس** (حرکت لایه‌ها با دوربین)
-- [ ] **Collision layer** (برای بازی)
+- [x] **Tile-based map** (نقاشی، پاک‌کن و واگرد)
+- [x] **Tile palette** (آجر، چمن، آب، ...)
+- [x] **لایه‌بندی** (background, midground, foreground)
+- [x] **پارالاکس** (حرکت لایه‌ها با دوربین)
+- [x] **Collision layer** (موانع قابل نقاشی برای خروجی بازی HTML)
 
 **خروجی:** نقشه‌ی واقعی با جزئیات
 

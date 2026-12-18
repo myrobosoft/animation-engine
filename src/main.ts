@@ -18,6 +18,7 @@ import { setupAnimationLayersUI } from './ui/animationLayersUI';
 import { setupCharacterPaletteUI } from './ui/characterPaletteUI';
 import { setupHistoryUI } from './ui/historyUI';
 import { setupSceneUI } from './ui/sceneUI';
+import { setupTileMapUI } from './ui/tileMapUI';
 import { setupSceneDrag } from './ui/sceneDrag';
 import { setupCameraUI } from './ui/cameraUI';
 import { setupExportUI } from './ui/exportUI';
@@ -219,6 +220,7 @@ async function renderSceneAtTime(
 ): Promise<void> {
   const cam = sampleCamera(scene.camera, time);
   applyCamera(sceneWorld, cam, appInstance.screen.width, appInstance.screen.height);
+  sceneRenderer.syncTileMap(scene.tileMap, cam);
 }
 
 function drawSceneCharactersAtTime(scene: Scene, time: number): void {
@@ -670,12 +672,13 @@ refreshCharacterPalette = setupCharacterPaletteUI(
 );
 refreshAnimationLayers = setupAnimationLayersUI(() => store, () => engine.character);
 
-setupHistoryUI(() => store, () => {
+function onProjectHistoryChanged(): void {
   charRenderer.clearSpriteCache();
   sceneRenderer.clear();
   buildEngineFromStore();
   (window as any).__refreshSpriteUI?.();
-});
+}
+setupHistoryUI(() => store, onProjectHistoryChanged);
 
 setupSceneUI({
   getStore: () => store,
@@ -686,6 +689,7 @@ setupSceneUI({
   onSceneChanged: () => {},
   getCharacterIds: () => store.project.characters.map((c) => c.id),
 });
+setupTileMapUI(() => store, getActiveScene, onProjectHistoryChanged);
 
 setupSceneDrag({
   app,

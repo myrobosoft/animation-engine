@@ -1,4 +1,5 @@
 import type { Project, Character, Scene, Easing } from './types';
+import { isTileMap } from './tileMap';
 
 export const CURRENT_VERSION = '2.0.0';
 const DEFAULT_EASING: Easing = { type: 'easeInOut' };
@@ -101,5 +102,8 @@ function validate(data: any): void {
   data.assets = data.assets ?? {};
   if (!Array.isArray(data.scenes) || !data.scenes.length) throw new Error('پروژه حداقل یک صحنه لازم داره');
   if (!data.scenes.find((s: any) => s.id === data.activeSceneId)) throw new Error('activeSceneId معتبر نیست');
-  for (const s of data.scenes) s.events = s.events ?? [];
+  for (const s of data.scenes) {
+    s.events = s.events ?? [];
+    if (s.tileMap !== undefined && !isTileMap(s.tileMap)) throw new Error('نقشهٔ کاشی نامعتبر است');
+  }
 }

@@ -1,4 +1,5 @@
 import type { Project, Scene } from './types';
+import { getTileRects } from './tileMap';
 
 export function exportToGameHTML(project: Project): string {
   const scene = project.scenes.find((s) => s.id === project.activeSceneId)!;
@@ -30,7 +31,7 @@ const cv = document.getElementById('c');
 const W = 640, H = 360, LW = 480, LH = Math.round(H * LW / W);
 cv.width = LW; cv.height = LH;
 const ctx = cv.getContext('2d');
-const CAM = { x: 0 };
+const CAM = { x: 0, y: 0 };
 const P = { x: GAME_DATA.playerStart.x, y: GAME_DATA.playerStart.y, w: 32, h: 48, dx: 0, dy: 0, ground: false, dir: 1, clipTime: 0, activeClip: 'idle', scale: 1 };
 const keys = {};
 window.addEventListener('keydown', e => {
@@ -119,26 +120,32 @@ function update() {
   if (keys['Space'] && P.ground) P.dy = -14;
   P.dy = Math.min(16, P.dy + 0.7);
   mv(P);
+  if (GAME_DATA.tileMapHeight && P.y > GAME_DATA.tileMapHeight + H) {
+    P.x = GAME_DATA.playerStart.x; P.y = GAME_DATA.playerStart.y; P.dx = 0; P.dy = 0;
+  }
   if (P.ground && Math.abs(P.dx) > 0.1) P.activeClip = 'walk';
   else if (!P.ground) P.activeClip = 'jump';
   else P.activeClip = 'idle';
   P.clipTime += 1/60;
   CAM.x = P.x - W/2;
+  if (GAME_DATA.tileMapHeight) CAM.y = P.y - H/2;
   document.getElementById('hud-pos').textContent = 'x: ' + P.x.toFixed(0) + ' y: ' + P.y.toFixed(0) + ' clip: ' + P.activeClip;
 }
 function render() {
   const grd = ctx.createLinearGradient(0, 0, 0, LH);
   grd.addColorStop(0, '#87ceeb'); grd.addColorStop(1, '#b0e0e6');
   ctx.fillStyle = grd; ctx.fillRect(0, 0, LW, LH);
-  ctx.fillStyle = '#7cc47c'; ctx.fillRect(0, GY * (LH/H), LW, LH);
+  if (!GAME_DATA.tileMapHeight) {
+    ctx.fillStyle = '#7cc47c'; ctx.fillRect(0, GY * (LH/H), LW, LH);
+  }
   for (const s of solids) {
-    const sx = ((s.x - CAM.x) * (LW/W)), sy = s.y * (LH/H), sw = s.w * (LW/W), sh = s.h * (LH/H);
+    const sx = ((s.x - CAM.x) * (LW/W)), sy = (s.y - CAM.y) * (LH/H), sw = s.w * (LW/W), sh = s.h * (LH/H);
     if (sx + sw < 0 || sx > LW) continue;
     ctx.fillStyle = s.color || '#8b6f47'; ctx.fillRect(sx, sy, sw, sh);
     ctx.strokeStyle = '#5d4a30'; ctx.lineWidth = 2; ctx.strokeRect(sx, sy, sw, sh);
   }
   const char = GAME_DATA.characters[0];
-  if (char) drawCharacter(char, P.x - CAM.x, P.y, P.dir, P.clipTime, P.activeClip);
+  if (char) drawCharacter(char, P.x - CAM.x, P.y - CAM.y, P.dir, P.clipTime, P.activeClip);
 }
 let last = null, acc = 0;
 const step = 1000/60;
@@ -161,9 +168,24 @@ function buildGameData(project: Project, scene: Scene) {
   const characters = project.characters
     .filter((c) => scene.objects.some((o) => o.type === 'character' && o.characterId === c.id))
     .map((c) => ({ id: c.id, name: c.name, bones: c.bones, rootBoneId: c.rootBoneId, clips: c.clips, activeClipId: c.activeClipId }));
-  const solids: any[] = [{ x: 0, y: 280, w: 3000, h: 80, color: '#7cc47c' }];
-  for (let i = 0; i < 5; i++) {
-    solids.push({ x: 400 + i * 200, y: 220 - i * 20, w: 100, h: 20, color: '#8b6f47' });
+  const map = scene.tileMap;
+  const solids = map
+    ? getTileRects(map, 'collision').map(({ x, y, size }) => ({ x, y, w: size, h: size, color: '#8b6f47' }))
+    : [];
+  const first = solids[0];
+  if (first && map) {
+    return {
+      projectName: project.name,
+      characters,
+      playerStart: { x: first.x, y: first.y - 48 },
+      solids,
+      camera: scene.camera,
+      tileMapHeight: map.rows * map.tileSize,
+    };
+  }
+  solids.push({ x: 0, y: 280, w: 3000, h: 80, color: '#7cc47c' });
+  for (let index = 0; index < 5; index++) {
+    solids.push({ x: 400 + index * 200, y: 220 - index * 20, w: 100, h: 20, color: '#8b6f47' });
   }
   return { projectName: project.name, characters, playerStart: { x: 100, y: 232 }, solids, camera: scene.camera };
 }

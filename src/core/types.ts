@@ -141,6 +141,20 @@ export interface CameraKeyframe {
 }
 export interface Camera { keyframes: CameraKeyframe[]; }
 
+export type TileLayerId = 'background' | 'midground' | 'foreground' | 'collision';
+
+export interface TileLayer {
+  parallax: number;
+  cells: number[];
+}
+
+export interface TileMap {
+  columns: number;
+  rows: number;
+  tileSize: number;
+  layers: Record<TileLayerId, TileLayer>;
+}
+
 export interface Scene {
   id: string;
   name: string;
@@ -148,6 +162,7 @@ export interface Scene {
   objects: SceneObject[];
   camera: Camera;
   events: SceneEvent[];
+  tileMap?: TileMap;
 }
 
 export interface ExportSettings {
