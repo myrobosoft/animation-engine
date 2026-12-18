@@ -5,11 +5,15 @@ export interface SpriteUIOptions {
   getStore: () => ProjectStore;
   getEngine: () => AnimationEngine;
   getSelectedBone: () => string | null;
+  canvas: HTMLCanvasElement;
+  pickDropBone: (clientX: number, clientY: number) => string | null;
+  onDropHover: (boneId: string | null) => void;
+  selectBone: (boneId: string) => void;
   onSpriteChanged: () => void;
 }
 
 export function setupSpriteUI(opts: SpriteUIOptions): void {
-  const { getStore, getEngine, getSelectedBone, onSpriteChanged } = opts;
+  const { getStore, getEngine, getSelectedBone, canvas, pickDropBone, onDropHover, selectBone, onSpriteChanged } = opts;
 
   const uploadInput = document.getElementById('spriteUpload') as HTMLInputElement;
   const btnUpload = document.getElementById('btnUploadSprite') as HTMLButtonElement;
@@ -31,35 +35,77 @@ export function setupSpriteUI(opts: SpriteUIOptions): void {
     uploadInput.click();
   });
 
-  uploadInput.addEventListener('change', async () => {
+  uploadInput.addEventListener('change', () => {
     const file = uploadInput.files?.[0];
-    if (!file) return;
     const boneId = getSelectedBone();
-    if (!boneId) return;
+    uploadInput.value = '';
+    if (file && boneId) void attachSprite(file, boneId);
+  });
 
-    const dataUrl = await fileToDataUrl(file);
+  canvas.addEventListener('dragover', (event) => {
+    const transfer = event.dataTransfer;
+    if (!transfer?.types.includes('Files')) return;
+    event.preventDefault();
+    const canDrop = !transfer.items.length || Array.from(transfer.items).some(
+      ({ kind, type }) => kind === 'file' && (!type || type.startsWith('image/'))
+    );
+    const boneId = canDrop ? pickDropBone(event.clientX, event.clientY) : null;
+    transfer.dropEffect = boneId ? 'copy' : 'none';
+    onDropHover(boneId);
+  });
+  canvas.addEventListener('dragleave', () => onDropHover(null));
+  canvas.addEventListener('drop', (event) => {
+    const transfer = event.dataTransfer;
+    if (!transfer?.types.includes('Files')) return;
+    event.preventDefault();
+    onDropHover(null);
+    const boneId = pickDropBone(event.clientX, event.clientY);
+    if (!boneId) return;
+    const file = transfer.files[0];
+    if (!file || transfer.files.length !== 1) {
+      toast('هر بار یک تصویر را روی استخوان رها کنید', true);
+      return;
+    }
+    void attachSprite(file, boneId, true);
+  });
+
+  async function attachSprite(file: File, boneId: string, fromDrop = false): Promise<void> {
     const store = getStore();
     const engine = getEngine();
     const bone = engine.character.bones[boneId];
+    if (!bone) return;
 
-    store.snapshot(`sprite upload ${boneId}`);
+    let dataUrl: string;
+    try {
+      if (!file.type.startsWith('image/')) throw new Error('Not an image');
+      dataUrl = await fileToDataUrl(file);
+      const image = new Image();
+      image.src = dataUrl;
+      await image.decode();
+    } catch {
+      toast('این فایل به‌عنوان تصویر باز نشد', true);
+      return;
+    }
+    if (store !== getStore() || engine !== getEngine() || bone !== engine.character.bones[boneId]) return;
+
+    store.snapshot(`before sprite upload ${boneId}`);
     const imageId = store.addAsset(dataUrl);
     bone.sprite = {
-      imageId,
-      scale: parseFloat(scaleInput.value) || 1,
-      rotation: ((parseFloat(rotInput.value) || 0) * Math.PI) / 180,
+      scale: 1,
+      rotation: 0,
       offset: { x: 0, y: 0 },
-      pivot: {
-        x: parseFloat(pivotXInput.value) || 0,
-        y: isNaN(parseFloat(pivotYInput.value)) ? 0.5 : parseFloat(pivotYInput.value),
-      },
-      zIndex: parseInt(zIndexInput.value) || 0,
+      pivot: { x: 0, y: 0.5 },
+      zIndex: 0,
+      ...bone.sprite,
+      imageId,
     };
+    store.snapshot(`sprite upload ${boneId}`);
     store.markDirty();
+    if (fromDrop) selectBone(boneId);
     refreshSelectionUI();
     onSpriteChanged();
-    uploadInput.value = '';
-  });
+    if (fromDrop) toast(`تصویر به استخوان ${bone.name} وصل شد`);
+  }
 
   btnRemove.addEventListener('click', () => {
     const boneId = getSelectedBone();

@@ -69,6 +69,24 @@ export function computeWorldBones(
  * پیدا کردن استخوانی که یک نقطه (world-space, نسبت به ریشه) نزدیک‌ترین انتهای اونه.
  * برای درگ مفصل‌ها استفاده می‌شه.
  */
+export function pickBoneBySegment(world: Record<string, WorldBone>, point: Vec2, radius: number): string | null {
+  let nearestId: string | null = null;
+  let nearestDistance = radius;
+  for (const { id, start, end } of Object.values(world)) {
+    const dx = end.x - start.x;
+    const dy = end.y - start.y;
+    const lengthSquared = dx * dx + dy * dy;
+    if (lengthSquared === 0) continue;
+    const projection = ((point.x - start.x) * dx + (point.y - start.y) * dy) / lengthSquared;
+    const segmentPosition = Math.max(0, Math.min(1, projection));
+    const distance = Math.hypot(point.x - start.x - segmentPosition * dx, point.y - start.y - segmentPosition * dy);
+    if (distance >= nearestDistance) continue;
+    nearestId = id;
+    nearestDistance = distance;
+  }
+  return nearestId;
+}
+
 export function pickBoneByJoint(
   world: Record<string, WorldBone>,
   point: Vec2,

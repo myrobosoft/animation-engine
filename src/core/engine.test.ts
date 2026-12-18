@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { AnimationEngine } from './engine';
 import { createKeyframe } from './animation';
+import { createProject, deserialize, serialize } from './serialization';
 import type { Character } from './types';
 
 function makeCharacter(): Character {
@@ -48,5 +49,42 @@ describe('AnimationEngine crossfade', () => {
     engine.setClip('idle');
     expect(engine.isCrossfading).toBe(false);
     expect(engine.getCurrentPose().root.angle).toBe(0);
+  });
+});
+
+describe('AnimationEngine layers', () => {
+  it('blends only the selected subtree and starts unkeyed bones at their rest pose', () => {
+    const character = makeCharacter();
+    character.bones.arm = {
+      id: 'arm', name: 'Arm', parentId: 'root', length: 5, angle: 0, position: { x: 2, y: 0 },
+    };
+    character.bones.hand = {
+      id: 'hand', name: 'Hand', parentId: 'arm', length: 3, angle: 0, position: { x: 0, y: 0 },
+    };
+    Object.assign(character.clips.walk.keyframes[0].poses, {
+      arm: { boneId: 'arm', angle: 2, position: { x: 6, y: 0 } },
+      hand: { boneId: 'hand', angle: 1, position: { x: 0, y: 0 } },
+    });
+    character.animationLayers = [{ clipId: 'walk', weight: 0.5, enabled: true, rootBoneId: 'arm' }];
+
+    const engine = new AnimationEngine(character);
+    const pose = engine.getCurrentPose();
+    expect(pose.root.angle).toBe(0);
+    expect(pose.arm).toEqual({ angle: 1, position: { x: 4, y: 0 } });
+    expect(pose.hand.angle).toBe(0.5);
+    expect(engine.getCurrentBasePose().arm).toBeUndefined();
+    expect(engine.getWorldBones({ arm: { angle: 0 } }).arm.start.x).toBeCloseTo(14);
+  });
+
+  it('preserves layer order and disabled state after reopening a project', () => {
+    const character = makeCharacter();
+    character.animationLayers = [
+      { clipId: 'walk', weight: 1, enabled: true },
+      { clipId: 'idle', weight: 0.5, enabled: true },
+      { clipId: 'walk', weight: 1, enabled: false },
+    ];
+    const restored = deserialize(serialize(createProject('Layers', character)));
+    const engine = new AnimationEngine(restored.characters[0]);
+    expect(engine.getPoseAt(0, 'idle').root.angle).toBeCloseTo(0.5);
   });
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { computeWorldBones, pickBoneByJoint } from './skeleton';
+import { computeWorldBones, pickBoneByJoint, pickBoneBySegment } from './skeleton';
 import type { Bone } from './types';
 
 const bones: Record<string, Bone> = {
@@ -28,5 +28,14 @@ describe('pickBoneByJoint', () => {
     const world = computeWorldBones(bones, 'root');
     expect(pickBoneByJoint(world, { x: 10, y: 4.5 }, 2)).toEqual({ boneId: 'child', joint: 'end' });
     expect(pickBoneByJoint(world, { x: 50, y: 50 }, 2)).toBeNull();
+  });
+});
+
+describe('pickBoneBySegment', () => {
+  it('targets the closest bone body and rejects points beyond its ends', () => {
+    const world = computeWorldBones(bones, 'root');
+    expect(pickBoneBySegment(world, { x: 5, y: 1 }, 2)).toBe('root');
+    expect(pickBoneBySegment(world, { x: 9.5, y: 3 }, 2)).toBe('child');
+    expect(pickBoneBySegment(world, { x: 15, y: 7 }, 2)).toBeNull();
   });
 });

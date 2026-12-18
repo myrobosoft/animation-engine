@@ -1,6 +1,6 @@
 import type { Character, AnimationClip } from './types';
 import { computeWorldBones, type WorldBone } from './skeleton';
-import { blendPoses, ease, sampleClip, type SampledPose } from './animation';
+import { applyAnimationLayers, blendPoses, ease, sampleClip, type SampledPose } from './animation';
 
 interface CrossfadeState {
   fromClipId: string;
@@ -53,16 +53,27 @@ export class AnimationEngine {
     return this.crossfade !== null;
   }
 
-  getCurrentPose(): Record<string, SampledPose> {
-    const pose = sampleClip(this.currentClip, this.currentTime);
+  getCurrentBasePose(): Record<string, SampledPose> {
+    const clip = this.currentClip;
+    const pose = clip?.keyframes.length ? sampleClip(clip, this.currentTime) : {};
     if (!this.crossfade) return pose;
 
     const fromClip = this.character.clips[this.crossfade.fromClipId];
-    if (!fromClip) return pose;
+    if (!fromClip?.keyframes.length) return pose;
 
     const fromPose = sampleClip(fromClip, this.crossfade.fromTime + this.crossfade.elapsed);
     const weight = ease(this.crossfade.elapsed / this.crossfade.duration, { type: 'easeInOut' });
     return blendPoses(fromPose, pose, weight);
+  }
+
+  getCurrentPose(): Record<string, SampledPose> {
+    return applyAnimationLayers(this.character, this.getCurrentBasePose(), this.currentTime);
+  }
+
+  getPoseAt(time: number, clipId = this.character.activeClipId): Record<string, SampledPose> {
+    const clip = this.character.clips[clipId] ?? this.currentClip;
+    const base = clip?.keyframes.length ? sampleClip(clip, time) : {};
+    return applyAnimationLayers(this.character, base, time);
   }
 
   getWorldBones(overrides?: Record<string, { angle?: number; position?: { x: number; y: number } }>): Record<string, WorldBone> {
@@ -72,7 +83,7 @@ export class AnimationEngine {
       merged[id] = { angle: p.angle, position: p.position };
     }
     if (overrides) {
-      Object.assign(merged, overrides);
+      for (const [id, override] of Object.entries(overrides)) merged[id] = { ...merged[id], ...override };
     }
     return computeWorldBones(this.character.bones, this.character.rootBoneId, merged);
   }

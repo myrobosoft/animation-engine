@@ -6,13 +6,15 @@ import { SceneRenderer } from './render/sceneRenderer';
 import { applyCamera } from './render/cameraRenderer';
 import { sampleCamera } from './core/camera';
 import { sampleObjectPath } from './core/scene';
-import { createKeyframe, sampleClip } from './core/animation';
+import { createKeyframe } from './core/animation';
 import { createProject } from './core/serialization';
 import { ProjectStore } from './core/projectStore';
 import { getLastProjectId } from './core/storage';
 import { setupStorageUI } from './ui/storageUI';
 import { setupBoneEditor, getLivePose, setLivePose, clearLivePose } from './ui/boneEditor';
 import { setupSpriteUI } from './ui/spriteUI';
+import { computeWorldBones, pickBoneBySegment } from './core/skeleton';
+import { setupAnimationLayersUI } from './ui/animationLayersUI';
 import { setupCharacterPaletteUI } from './ui/characterPaletteUI';
 import { setupHistoryUI } from './ui/historyUI';
 import { setupSceneUI } from './ui/sceneUI';
@@ -97,6 +99,8 @@ let eventUI: ReturnType<typeof setupEventUI> | null = null;
 let selectedKeyframeIndex: number | null = null;
 let editorRef: ReturnType<typeof setupBoneEditor> | null = null;
 let selectedBoneId: string | null = null;
+let spriteDropHover: string | null = null;
+let visibleBones: ReturnType<AnimationEngine['getWorldBones']> | null = null;
 let selectedObjectId: string | null = null;
 let clipboardPose: Record<string, any> | null = null;
 let showSkeleton = true;
@@ -108,6 +112,7 @@ let lastSceneTs = 0;
 let ikUI: ReturnType<typeof setupIKUI> | null = null;
 let curveEditor: ReturnType<typeof setupCurveEditor> | null = null;
 let refreshCharacterPalette: (() => void) | undefined = undefined;
+let refreshAnimationLayers: (() => void) | undefined = undefined;
 
 function getActiveScene(): Scene {
   return store.project.scenes.find((s) => s.id === store.project.activeSceneId)!;
@@ -123,6 +128,8 @@ function buildEngineFromStore() {
   engine.currentTime = 0;
   selectedKeyframeIndex = null;
   selectedBoneId = null;
+  spriteDropHover = null;
+  visibleBones = null;
   clearLivePose(engine);
   clearIKTargets(engine);
   editorRef?.clearSelection();
@@ -130,6 +137,7 @@ function buildEngineFromStore() {
   refreshKeyframeDots();
   (window as any).__refreshClipSelector?.();
   refreshCharacterPalette?.();
+  refreshAnimationLayers?.();
 }
 
 // ─────────────────────────────────────────
@@ -222,8 +230,8 @@ function drawSceneCharactersAtTime(scene: Scene, time: number): void {
     const char = store.project.characters.find((c) => c.id === obj.characterId);
     if (!char) continue;
     const charEngine = new AnimationEngine(char);
-    charEngine.currentTime = time;
-    const world = charEngine.getWorldBones();
+    const pose = charEngine.getPoseAt(time, obj.clipId);
+    const world = computeWorldBones(char.bones, char.rootBoneId, pose);
     for (const b of Object.values(world)) {
       if (b.length === 0) continue;
       const x1 = t.x + b.start.x * t.scale * (t.flipX ? -1 : 1);
@@ -273,7 +281,8 @@ app.ticker.add(() => {
     }
 
     const finalWorld = engine.getWorldBones(overrides);
-    const hovered = editorRef?.getHovered() ?? null;
+    visibleBones = finalWorld;
+    const hovered = spriteDropHover ?? editorRef?.getHovered() ?? null;
 
     if (showOnion) {
       const onionFrames: { worldBones: any; color: number; alpha: number }[] = [];
@@ -283,12 +292,12 @@ app.ticker.add(() => {
           let t = engine.currentTime + dt;
           if (t < 0) t += clip.duration;
           if (t > clip.duration) t -= clip.duration;
-          const sampled = sampleClip(clip, t);
+          const sampled = engine.getPoseAt(t);
           const merged = { ...overrides };
           for (const [id, p] of Object.entries(sampled)) {
             if (!merged[id]) merged[id] = p;
           }
-          const w = engine.getWorldBones(merged);
+          const w = computeWorldBones(engine.character.bones, engine.character.rootBoneId, merged);
           onionFrames.push({
             worldBones: w,
             color: dt < 0 ? 0x4a9eff : 0xff9a4a,
@@ -305,7 +314,7 @@ app.ticker.add(() => {
     charWorld.y = app.screen.height / 2 + 120;
 
     charRenderer
-      .render(engine.character.bones, finalWorld, { x: 0, y: 0 }, hovered, showSkeleton)
+      .render(engine.character.bones, finalWorld, { x: 0, y: 0 }, hovered, showSkeleton || spriteDropHover !== null)
       .catch((e) => console.error('[render char]', e));
 
     updateTimelineUI();
@@ -385,8 +394,7 @@ btnReset.addEventListener('click', () => {
 btnAddKey.addEventListener('click', () => {
   if (mode === 'character') {
     store.snapshot('add keyframe');
-    const livePose = getLivePose(engine);
-    const pose = livePose ?? engine.getCurrentPose();
+    const pose = { ...engine.getCurrentBasePose(), ...getLivePose(engine) };
     const kf = createKeyframe(engine.currentTime, pose);
     const clip = engine.currentClip;
     const existing = clip.keyframes.findIndex((k) => Math.abs(k.time - engine.currentTime) < 0.001);
@@ -467,7 +475,7 @@ document.querySelectorAll<HTMLButtonElement>('[data-pose]').forEach((btn) => {
 
 document.getElementById('btnMirror')!.addEventListener('click', () => {
   store.snapshot('mirror');
-  const pose = { ...(getLivePose(engine) ?? engine.getCurrentPose()) } as Record<string, any>;
+  const pose = { ...engine.getCurrentBasePose(), ...getLivePose(engine) } as Record<string, any>;
   const map: Record<string, string> = { armL: 'armR', armR: 'armL', legL: 'legR', legR: 'legL' };
   const mirrored: typeof pose = { ...pose };
   for (const [a, b] of Object.entries(map)) {
@@ -481,7 +489,7 @@ document.getElementById('btnMirror')!.addEventListener('click', () => {
 });
 
 document.getElementById('btnCopyPose')!.addEventListener('click', () => {
-  clipboardPose = { ...(getLivePose(engine) ?? engine.getCurrentPose()) };
+  clipboardPose = { ...engine.getCurrentBasePose(), ...getLivePose(engine) };
   (document.getElementById('btnPastePose') as HTMLButtonElement).disabled = false;
   toast('Pose کپی شد');
 });
@@ -569,6 +577,8 @@ function toast(msg: string, isError = false) {
 // ─────────────────────────────────────────
 window.addEventListener('mode-change', (e: any) => {
   mode = e.detail;
+  spriteDropHover = null;
+  visibleBones = null;
   charWorld.visible = mode === 'character';
   sceneWorld.visible = mode === 'scene';
   if (mode === 'character') {
@@ -634,6 +644,19 @@ setupSpriteUI({
   getStore: () => store,
   getEngine: () => engine,
   getSelectedBone: () => selectedBoneId,
+  canvas: app.canvas,
+  pickDropBone: (clientX, clientY) => {
+    if (mode !== 'character' || !visibleBones) return null;
+    const bounds = app.canvas.getBoundingClientRect();
+    if (!bounds.width || !bounds.height) return null;
+    const point = {
+      x: ((clientX - bounds.left) * app.screen.width) / bounds.width - charWorld.x,
+      y: ((clientY - bounds.top) * app.screen.height) / bounds.height - charWorld.y,
+    };
+    return pickBoneBySegment(visibleBones, point, 18);
+  },
+  onDropHover: (boneId) => { spriteDropHover = boneId; },
+  selectBone: (boneId) => editorRef?.selectBone(boneId),
   onSpriteChanged: () => refreshCharacterPalette?.(),
 });
 
@@ -645,6 +668,7 @@ refreshCharacterPalette = setupCharacterPaletteUI(
   },
   () => charRenderer.clearSpriteCache()
 );
+refreshAnimationLayers = setupAnimationLayersUI(() => store, () => engine.character);
 
 setupHistoryUI(() => store, () => {
   charRenderer.clearSpriteCache();

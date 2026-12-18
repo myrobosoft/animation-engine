@@ -1,4 +1,4 @@
-import type { AnimationClip, Keyframe, Pose, Easing, BezierHandle } from './types';
+import type { AnimationClip, Character, Keyframe, Pose, Easing, BezierHandle } from './types';
 
 export interface SampledPose {
   angle: number;
@@ -148,17 +148,53 @@ export function blendPoses(
     }
     if (!a || !b) continue;
 
-    let diff = b.angle - a.angle;
-    while (diff > Math.PI) diff -= Math.PI * 2;
-    while (diff < -Math.PI) diff += Math.PI * 2;
-
-    out[id] = {
-      angle: a.angle + diff * w,
-      position: {
-        x: a.position.x + (b.position.x - a.position.x) * w,
-        y: a.position.y + (b.position.y - a.position.y) * w,
-      },
-    };
+    out[id] = blendBonePose(a, b, w);
   }
   return out;
+}
+
+function blendBonePose(from: SampledPose, to: SampledPose, weight: number): SampledPose {
+  const turn = Math.PI * 2;
+  let difference = (to.angle - from.angle) % turn;
+  if (difference > Math.PI) difference -= turn;
+  if (difference < -Math.PI) difference += turn;
+  return {
+    angle: from.angle + difference * weight,
+    position: {
+      x: from.position.x + (to.position.x - from.position.x) * weight,
+      y: from.position.y + (to.position.y - from.position.y) * weight,
+    },
+  };
+}
+
+export function applyAnimationLayers(
+  character: Character,
+  base: Record<string, SampledPose>,
+  time: number
+): Record<string, SampledPose> {
+  if (!character.animationLayers?.length) return base;
+  const pose = { ...base };
+  for (const layer of character.animationLayers) {
+    if (!layer.enabled || !Number.isFinite(layer.weight) || layer.weight <= 0) continue;
+    const clip = character.clips[layer.clipId];
+    if (!clip?.keyframes.length) continue;
+    const weight = Math.min(1, layer.weight);
+    for (const [id, sampled] of Object.entries(sampleClip(clip, time))) {
+      const bone = character.bones[id];
+      if (!bone || (layer.rootBoneId && !isInBoneSubtree(character, id, layer.rootBoneId))) continue;
+      pose[id] = blendBonePose(pose[id] ?? bone, sampled, weight);
+    }
+  }
+  return pose;
+}
+
+function isInBoneSubtree(character: Character, id: string, rootId: string): boolean {
+  let current: string | null = id;
+  const visited = new Set<string>();
+  while (current && !visited.has(current)) {
+    if (current === rootId) return true;
+    visited.add(current);
+    current = character.bones[current]?.parentId ?? null;
+  }
+  return false;
 }

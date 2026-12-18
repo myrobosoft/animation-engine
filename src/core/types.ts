@@ -66,6 +66,13 @@ export interface AnimationClip {
   keyframes: Keyframe[];
 }
 
+export interface AnimationLayer {
+  clipId: string;
+  weight: number;
+  enabled: boolean;
+  rootBoneId?: string;
+}
+
 export interface Character {
   id: string;
   name: string;
@@ -73,6 +80,7 @@ export interface Character {
   rootBoneId: string;
   clips: Record<string, AnimationClip>;
   activeClipId: string;
+  animationLayers?: AnimationLayer[];
   ikChains: IKChain[];
 }
 

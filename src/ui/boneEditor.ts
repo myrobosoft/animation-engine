@@ -20,6 +20,7 @@ const IK_HIT_RADIUS = 22;
 export function setupBoneEditor(opts: BoneEditorOptions): {
   getHovered: () => string | null;
   getSelected: () => string | null;
+  selectBone: (boneId: string | null) => void;
   clearSelection: () => void;
 } {
   const {
@@ -34,6 +35,11 @@ export function setupBoneEditor(opts: BoneEditorOptions): {
   let selectedBoneId: string | null = null;
   let dragging: { boneId: string; startAngleWorld: number; pivotWorldAngle: number } | null = null;
   let ikDragging = false;
+
+  function selectBone(boneId: string | null): void {
+    selectedBoneId = boneId;
+    onBoneSelected(boneId);
+  }
 
   function toLocal(globalX: number, globalY: number) {
     const o = getOrigin();
@@ -64,8 +70,8 @@ export function setupBoneEditor(opts: BoneEditorOptions): {
       const delta = currentWorldAngle - dragging.startAngleWorld;
       const newWorldAngle = dragging.pivotWorldAngle + delta;
       const parentAngle = bone.parentId && world[bone.parentId] ? world[bone.parentId].angleWorld : 0;
-      const pose = engine.getCurrentPose();
-      const base = pose[dragging.boneId] ?? {
+      const pose = { ...getLivePose(engine) };
+      const base = pose[dragging.boneId] ?? engine.getCurrentBasePose()[dragging.boneId] ?? {
         angle: engine.character.bones[dragging.boneId].angle,
         position: { ...engine.character.bones[dragging.boneId].position },
       };
@@ -93,12 +99,10 @@ export function setupBoneEditor(opts: BoneEditorOptions): {
     const world = engine.getWorldBones();
     const hit = pickBoneByJoint(world, p, HIT_RADIUS);
     if (!hit) {
-      selectedBoneId = null;
-      onBoneSelected(null);
+      selectBone(null);
       return;
     }
-    selectedBoneId = hit.boneId;
-    onBoneSelected(hit.boneId);
+    selectBone(hit.boneId);
     const bone = world[hit.boneId];
     if (!bone || bone.length === 0) return;
     getStore().snapshot(`drag ${hit.boneId}`);
@@ -125,7 +129,8 @@ export function setupBoneEditor(opts: BoneEditorOptions): {
   return {
     getHovered: () => hoveredBoneId,
     getSelected: () => selectedBoneId,
-    clearSelection: () => { selectedBoneId = null; onBoneSelected(null); },
+    selectBone,
+    clearSelection: () => selectBone(null),
   };
 }
 
