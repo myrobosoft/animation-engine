@@ -105,6 +105,57 @@
     .keyframe-dot.selected { background: #ffcc00; border-color: #fff; box-shadow: 0 0 8px #ffcc00; }
     .keyframe-dot.camera { background: #ff9a4a; }
     .keyframe-dot.event { background: #e94a9e; top: 25%; }
+    #dopeSheetDialog {
+      --dope-name-width: 120px;
+      margin: auto; padding: 14px; color: #eee; background: #181b23;
+      border: 1px solid #434a59; border-radius: 8px; width: min(1000px, 96vw); max-height: 92vh;
+    }
+    #dopeSheetDialog::backdrop { background: #0009; }
+    .dopeToolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 0; }
+    .dopeToolbar button { margin: 0; }
+    #dopeZoom { width: 140px; }
+    #dopeScroll {
+      position: relative; overflow: auto; max-height: 62vh;
+      background: #0d0f14; border: 1px solid #2a2f3a; border-radius: 6px;
+    }
+    .dopeLine { display: flex; align-items: stretch; width: max-content; }
+    .dopeName {
+      position: sticky; left: 0; z-index: 2; flex: 0 0 var(--dope-name-width);
+      width: var(--dope-name-width); padding: 0 8px; background: #14171e;
+      border-right: 1px solid #2a2f3a; border-bottom: 1px solid #1f242d;
+      font-family: monospace; font-size: 11px; line-height: 22px;
+      direction: ltr; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .dopeRow {
+      position: relative; flex: 0 0 auto; border-bottom: 1px solid #1f242d;
+      background-image: linear-gradient(90deg, #ffffff08 1px, transparent 1px);
+      background-size: 12px 100%;
+    }
+    .dopeRow.summary { background-color: #191d26; }
+    .dopeRulerLine {
+      display: flex; align-items: stretch; width: max-content;
+      position: sticky; top: 0; z-index: 4;
+    }
+    .dopeRulerLine .dopeName { background: #161a22; }
+    .dopeRuler { position: relative; height: 22px; background: #14171e; border-bottom: 1px solid #2a2f3a; }
+    .dopeTick {
+      position: absolute; top: 0; height: 100%; padding-right: 4px; color: #7f8ba3;
+      font-size: 10px; font-family: monospace; border-left: 1px solid #2a3040;
+      white-space: nowrap; direction: ltr;
+    }
+    .dopeCell {
+      position: absolute; top: 50%; width: 11px; height: 11px; margin-left: -5.5px;
+      transform: translateY(-50%) rotate(45deg); border: 1px solid #0d0f14;
+      background: #4a9eff; cursor: grab;
+    }
+    .dopeCell.unchanged { background: #2b3d55; }
+    .dopeCell.selected { background: #ffcc00; box-shadow: 0 0 8px #ffcc00; z-index: 3; }
+    .dopePlayhead {
+      position: absolute; top: 22px; width: 2px; background: #ff4a4a; z-index: 5;
+      pointer-events: none; box-shadow: 0 0 6px #ff4a4a;
+    }
+    .dopeStatus { font-size: 11px; color: #8fd18f; }
+    .dopeStatus.error { color: #ff8a8a; }
     #help {
       position: absolute; bottom: 12px; right: 12px;
       background: rgba(0, 0, 0, 0.7); padding: 8px 12px; border-radius: 6px;
@@ -176,6 +227,9 @@
     <div id="viewport">
       <div id="sidePanel">
         <div id="panelChar">
+          <div class="section">
+            <button type="button" id="openDopeSheet">🎞 Dope sheet (کی‌فریم‌ها)</button>
+          </div>
           <div class="section">
             <label for="characterSelector">کاراکتر فعال</label>
             <select id="characterSelector"></select>
@@ -372,6 +426,33 @@
     </div>
   </div>
 
+  <dialog id="dopeSheetDialog" aria-labelledby="dopeSheetTitle">
+    <h2 id="dopeSheetTitle">Dope sheet — مدیریت کی‌فریم‌ها</h2>
+    <div class="dopeToolbar">
+      <label>زوم <input id="dopeZoom" type="range" min="8" max="600" step="1" value="120" /></label>
+      <button type="button" id="dopeZoomOut">−</button>
+      <button type="button" id="dopeZoomIn">+</button>
+      <button type="button" id="dopeFit">جای‌گذاری</button>
+      <label><input id="dopeSnap" type="checkbox" checked /> اسنپ</label>
+      <label>گام <select id="dopeSnapStep"></select></label>
+      <button type="button" id="dopeAddKey">+ کی‌فریم</button>
+      <button type="button" id="dopeDeleteKey">حذف کی‌فریم</button>
+      <span class="dopeStatus" id="dopeStatus"></span>
+      <form method="dialog"><button type="submit">بستن</button></form>
+    </div>
+    <p style="font-size:11px;color:#8b93a7;line-height:1.6">
+      روی خط‌کش بکشید تا زمان پخش جابه‌جا شود، روی لوزی‌ها بکشید تا کی‌فریم جابه‌جا شود. کلید Delete کی‌فریم انتخاب‌شده را حذف می‌کند.
+    </p>
+    <div id="dopeScroll">
+      <div class="dopeRulerLine">
+        <div class="dopeName" style="height:22px">زمان</div>
+        <div class="dopeRuler" id="dopeRuler"></div>
+      </div>
+      <div id="dopeRows"></div>
+      <div class="dopePlayhead" id="dopePlayhead"></div>
+    </div>
+    <div class="dopeToolbar"><span id="dopeInfo" style="font-size:11px;color:#8b93a7"></span></div>
+  </dialog>
   <dialog id="tileMapDialog" aria-labelledby="tileEditorTitle">
     <h2 id="tileEditorTitle">ویرایش نقشهٔ کاشی‌محور</h2>
     <div class="tileToolbar">

@@ -15,6 +15,7 @@ import { setupBoneEditor, getLivePose, setLivePose, clearLivePose } from './ui/b
 import { setupSpriteUI } from './ui/spriteUI';
 import { computeWorldBones, pickBoneBySegment } from './core/skeleton';
 import { setupAnimationLayersUI } from './ui/animationLayersUI';
+import { setupDopeSheetUI } from './ui/dopeSheetUI';
 import { setupCharacterPaletteUI } from './ui/characterPaletteUI';
 import { setupHistoryUI } from './ui/historyUI';
 import { setupSceneUI } from './ui/sceneUI';
@@ -114,6 +115,7 @@ let ikUI: ReturnType<typeof setupIKUI> | null = null;
 let curveEditor: ReturnType<typeof setupCurveEditor> | null = null;
 let refreshCharacterPalette: (() => void) | undefined = undefined;
 let refreshAnimationLayers: (() => void) | undefined = undefined;
+let dopeSheetRef: (() => void) | null = null;
 
 function getActiveScene(): Scene {
   return store.project.scenes.find((s) => s.id === store.project.activeSceneId)!;
@@ -565,6 +567,7 @@ function refreshKeyframeDots() {
     dot.style.left = `${(kf.time / clip.duration) * 100}%`;
     track.appendChild(dot);
   });
+  dopeSheetRef?.();
 }
 
 function toast(msg: string, isError = false) {
@@ -671,6 +674,25 @@ refreshCharacterPalette = setupCharacterPaletteUI(
   () => charRenderer.clearSpriteCache()
 );
 refreshAnimationLayers = setupAnimationLayersUI(() => store, () => engine.character);
+
+dopeSheetRef = setupDopeSheetUI({
+  getStore: () => store,
+  getEngine: () => engine,
+  getSelectedKeyframe: () => selectedKeyframeIndex,
+  setSelectedKeyframe: (index) => {
+    selectedKeyframeIndex = index;
+    refreshKeyframeDots();
+  },
+  onScrub: (time) => {
+    engine.currentTime = Math.max(0, Math.min(engine.currentClip.duration, time));
+    clearLivePose(engine);
+    refreshKeyframeDots();
+    updateTimelineUI();
+  },
+  onKeyframesChanged: () => store.markDirty(),
+  onAddKeyframe: () => btnAddKey.click(),
+  onDeleteKeyframe: () => btnDeleteKey.click(),
+}).refresh;
 
 function onProjectHistoryChanged(): void {
   charRenderer.clearSpriteCache();
