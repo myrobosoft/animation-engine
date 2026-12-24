@@ -1,5 +1,5 @@
 import * as PIXI from 'pixi.js';
-import type { Character, Scene, SceneCharacterObject } from './core/types';
+import type { Character, Project, Scene, SceneCharacterObject } from './core/types';
 import { AnimationEngine } from './core/engine';
 import { SkeletonRenderer } from './render/skeletonRenderer';
 import { SceneRenderer } from './render/sceneRenderer';
@@ -216,42 +216,70 @@ function bindEditor() {
 // ─────────────────────────────────────────
 // ۶. Scene render helpers
 // ─────────────────────────────────────────
+function buildSceneCharacterRenders(project: Project, scene: Scene, time: number) {
+  const chars = scene.objects.filter((o) => o.type === 'character') as SceneCharacterObject[];
+  const renders: {
+    obj: SceneCharacterObject;
+    transform: ReturnType<typeof sampleObjectPath>;
+    char: Character;
+    world: ReturnType<typeof computeWorldBones>;
+  }[] = [];
+  for (const obj of chars) {
+    const transform = sampleObjectPath(obj, time);
+    const char = project.characters.find((c) => c.id === obj.characterId);
+    if (!char) continue;
+    const charEngine = new AnimationEngine(char);
+    const pose = charEngine.getPoseAt(time, obj.clipId);
+    const world = computeWorldBones(char.bones, char.rootBoneId, pose);
+    renders.push({ obj, transform, char, world });
+  }
+  return renders;
+}
+
 async function renderSceneAtTime(
   appInstance: PIXI.Application,
-  project: any,
+  project: Project,
   scene: Scene,
   time: number
 ): Promise<void> {
   const cam = sampleCamera(scene.camera, time);
   applyCamera(sceneWorld, cam, appInstance.screen.width, appInstance.screen.height);
   sceneRenderer.syncTileMap(scene.tileMap, cam);
+  const renders = buildSceneCharacterRenders(project, scene, time);
+  await sceneRenderer.syncCharacterSprites(
+    renders.map(({ obj, transform, char, world }) => ({
+      objectId: obj.id,
+      transform,
+      zIndex: obj.zIndex,
+      character: char,
+      world,
+    }))
+  );
 }
 
 function drawSceneCharactersAtTime(scene: Scene, time: number): void {
   const g = sceneRenderer.getCharGfx();
   g.clear();
-  const chars = scene.objects.filter((o) => o.type === 'character') as SceneCharacterObject[];
-  for (const obj of chars) {
-    const t = sampleObjectPath(obj, time);
-    const char = store.project.characters.find((c) => c.id === obj.characterId);
-    if (!char) continue;
-    const charEngine = new AnimationEngine(char);
-    const pose = charEngine.getPoseAt(time, obj.clipId);
-    const world = computeWorldBones(char.bones, char.rootBoneId, pose);
+  const renders = buildSceneCharacterRenders(store.project, scene, time);
+  for (const { transform: t, world } of renders) {
     for (const b of Object.values(world)) {
       if (b.length === 0) continue;
       const x1 = t.x + b.start.x * t.scale * (t.flipX ? -1 : 1);
       const y1 = t.y + b.start.y * t.scale;
       const x2 = t.x + b.end.x * t.scale * (t.flipX ? -1 : 1);
       const y2 = t.y + b.end.y * t.scale;
-      g.setStrokeStyle({ width: 6, color: 0x9affb0, alpha: 0.9 });
+      // حاشیهٔ تیره برای خوانایی روی اسپرایت‌های رنگی
+      g.setStrokeStyle({ width: 10, color: 0x0b1f12, alpha: 0.75 });
+      g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke();
+      g.setStrokeStyle({ width: 5, color: 0x9affb0, alpha: 1 });
       g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke();
     }
     for (const b of Object.values(world)) {
       if (b.length === 0) continue;
       const x = t.x + b.start.x * t.scale * (t.flipX ? -1 : 1);
       const y = t.y + b.start.y * t.scale;
-      g.circle(x, y, 5); g.fill({ color: 0xffcc00 });
+      g.circle(x, y, 6); g.fill({ color: 0xffcc00 });
+      g.circle(x, y, 6); g.stroke({ width: 2, color: 0x111111 });
     }
   }
 }
