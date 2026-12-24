@@ -2,7 +2,7 @@ import type { Project, Character } from './types';
 import { CURRENT_VERSION } from './serialization';
 import { makeStickman, makeFullHuman, makeRobot, makeBird, makePixelHero } from './sampleCharacters';
 import { getAllSampleClips } from './sampleAnimations';
-import { makeSampleScene, makeSampleMapDataUrl } from './sampleScene';
+import { makeSampleScene, makeSampleMapDataUrl, makeSampleSoundDataUrl, SAMPLE_SOUND_ASSET_ID } from './sampleScene';
 import { attachPixelHeroSprites, makePixelHeroAssets } from './pixelSprites';
 
 export function buildSampleProject(): Project {
@@ -17,9 +17,10 @@ export function buildSampleProject(): Project {
   const mapAssetId = 'img_sample_map';
   const assets: Record<string, string> = {
     [mapAssetId]: makeSampleMapDataUrl(),
+    [SAMPLE_SOUND_ASSET_ID]: makeSampleSoundDataUrl(),
     ...makePixelHeroAssets(),
   };
-  const scene = makeSampleScene(characters[1], characters[2], mapAssetId);
+  const scene = makeSampleScene(characters[1], characters[2], mapAssetId, pixelHero);
   return {
     version: CURRENT_VERSION, id: crypto.randomUUID?.() ?? `sample_${now}`,
     name: 'Sample Project', createdAt: now, updatedAt: now,

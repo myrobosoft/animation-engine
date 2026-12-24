@@ -6,7 +6,7 @@ import { createProject, deserialize, serialize } from './serialization';
 describe('pixel hero sprites', () => {
   it('generates SVG data URLs for every body part', () => {
     const assets = makePixelHeroAssets();
-    expect(Object.keys(assets).sort()).toEqual(['px_arm', 'px_body', 'px_head', 'px_leg']);
+    expect(Object.keys(assets).sort()).toEqual(['px_arm', 'px_armLower', 'px_body', 'px_head', 'px_leg', 'px_legLower']);
     for (const url of Object.values(assets)) {
       expect(url.startsWith('data:image/svg+xml;base64,')).toBe(true);
     }
@@ -19,6 +19,8 @@ describe('pixel hero sprites', () => {
     expect(hero.bones.head.sprite?.pivot).toEqual({ x: 0, y: 0.5 });
     expect(hero.bones.head.sprite?.zIndex).toBe(3);
     expect(hero.bones.legL.sprite?.zIndex).toBe(0);
+    expect(hero.bones.legLowerL.sprite?.imageId).toBe('px_legLower');
+    expect(hero.bones.armLowerR.sprite?.imageId).toBe('px_armLower');
   });
 
   it('preserves the recolored sprite and palette when a project is reopened', () => {

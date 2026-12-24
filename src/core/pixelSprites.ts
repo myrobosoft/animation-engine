@@ -22,7 +22,7 @@ export const DEFAULT_PIXEL_HERO_PALETTE: Readonly<PixelHeroPalette> = {
   hair: '#3b2a1a',
 };
 
-const HERO_ASSET_IDS = new Set(['px_body', 'px_head', 'px_arm', 'px_leg']);
+const HERO_ASSET_IDS = new Set(['px_body', 'px_head', 'px_arm', 'px_armLower', 'px_leg', 'px_legLower']);
 const OUTLINE = '#111827';
 
 export function getPixelHeroPalette(palette?: PixelHeroPalette): PixelHeroPalette {
@@ -67,15 +67,23 @@ export function makePixelHeroAssets(palette?: PixelHeroPalette): Record<string, 
       [14, 10, 4, 4, OUTLINE],
       [8, 17, 8, 2, skinShade],
     ])),
-    px_arm: svgToDataUrl(pixels(36, 12, [
-      [0, 0, 36, 12, OUTLINE],
-      [2, 2, 24, 8, shirt],
-      [26, 2, 8, 8, skin],
+    px_arm: svgToDataUrl(pixels(20, 12, [
+      [0, 0, 20, 12, OUTLINE],
+      [2, 2, 18, 8, shirt],
     ])),
-    px_leg: svgToDataUrl(pixels(40, 12, [
-      [0, 0, 40, 12, OUTLINE],
-      [2, 2, 28, 8, pants],
-      [30, 2, 8, 8, boots],
+    px_armLower: svgToDataUrl(pixels(20, 12, [
+      [0, 0, 20, 12, OUTLINE],
+      [2, 2, 6, 8, shirtShade],
+      [8, 2, 10, 8, skin],
+    ])),
+    px_leg: svgToDataUrl(pixels(20, 12, [
+      [0, 0, 20, 12, OUTLINE],
+      [2, 2, 18, 8, pants],
+    ])),
+    px_legLower: svgToDataUrl(pixels(24, 12, [
+      [0, 0, 24, 12, OUTLINE],
+      [2, 2, 12, 8, pants],
+      [14, 2, 8, 8, boots],
     ])),
   };
 }
@@ -94,9 +102,13 @@ export function attachPixelHeroSprites(character: Character): void {
     };
   };
   assign('legL', 'px_leg', 0);
+  assign('legLowerL', 'px_legLower', 0);
   assign('legR', 'px_leg', 0);
+  assign('legLowerR', 'px_legLower', 0);
   assign('body', 'px_body', 1);
   assign('armL', 'px_arm', 2);
+  assign('armLowerL', 'px_armLower', 2);
   assign('armR', 'px_arm', 2);
+  assign('armLowerR', 'px_armLower', 2);
   assign('head', 'px_head', 3);
 }

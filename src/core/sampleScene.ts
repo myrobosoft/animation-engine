@@ -6,6 +6,51 @@ import { createTileMap } from './tileMap';
 
 const DEFAULT_EASING: Easing = { type: 'easeInOut' };
 
+export const SAMPLE_SOUND_ASSET_ID = 'snd_jump';
+
+function bytesToBase64(bytes: Uint8Array): string {
+  let binary = '';
+  for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+  return btoa(binary);
+}
+
+/** یک صدای جهش کوتاه (WAV 16-bit mono) به صورت data URL، بدون نیاز به asset خارجی. */
+export function makeSampleSoundDataUrl(): string {
+  const sampleRate = 22050;
+  const duration = 0.18;
+  const sampleCount = Math.floor(sampleRate * duration);
+  const dataBytes = sampleCount * 2;
+  const buffer = new ArrayBuffer(44 + dataBytes);
+  const view = new DataView(buffer);
+  const writeAscii = (offset: number, text: string) => {
+    for (let i = 0; i < text.length; i++) view.setUint8(offset + i, text.charCodeAt(i));
+  };
+  writeAscii(0, 'RIFF');
+  view.setUint32(4, 36 + dataBytes, true);
+  writeAscii(8, 'WAVE');
+  writeAscii(12, 'fmt ');
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true);
+  view.setUint32(24, sampleRate, true);
+  view.setUint32(28, sampleRate * 2, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  writeAscii(36, 'data');
+  view.setUint32(40, dataBytes, true);
+  let phase = 0;
+  for (let i = 0; i < sampleCount; i++) {
+    const progress = i / sampleCount;
+    const freq = 480 + 720 * progress;
+    phase += (2 * Math.PI * freq) / sampleRate;
+    const attack = Math.min(1, progress * 40);
+    const decay = (1 - progress) ** 2;
+    const value = Math.sin(phase) * attack * decay * 0.5;
+    view.setInt16(44 + i * 2, Math.round(value * 0x7fff), true);
+  }
+  return `data:audio/wav;base64,${bytesToBase64(new Uint8Array(buffer))}`;
+}
+
 export function makeSampleMapDataUrl(): string {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080">
   <defs>
@@ -82,7 +127,8 @@ export function makeSampleTileMap(): TileMap {
 export function makeSampleScene(
   mainChar: Character,
   secondChar: Character,
-  mapAssetId: string
+  mapAssetId: string,
+  pixelHero?: Character
 ): Scene {
   const mapObj: SceneMapObject = {
     id: 'map_sample',
@@ -132,6 +178,24 @@ export function makeSampleScene(
     ],
   };
 
+  // کاراکتر پیکسلی با IK در سمت راست صحنه، کنار دوست
+  const pixelObjects: SceneCharacterObject[] = pixelHero ? [{
+    id: 'obj_pixel_hero',
+    type: 'character',
+    name: 'Pixel Hero',
+    characterId: pixelHero.id,
+    clipId: 'idle',
+    transform: { x: 1720, y: 760, scale: 1.4, flipX: true },
+    startTime: 0,
+    zIndex: 12,
+    path: [
+      { time: 0.0, x: 1720, y: 760, easing: { type: 'easeInOut' } },
+      { time: 3.5, x: 1720, y: 752, easing: { type: 'easeInOut' } },
+      { time: 7.0, x: 1710, y: 760, easing: { type: 'easeInOut' } },
+      { time: 10.0, x: 1720, y: 760, easing: { type: 'easeInOut' } },
+    ],
+  }] : [];
+
   // دوربین: تعقیب قهرمان با زوم تدریجی و یک shake هنگام جهش
   const camera: CameraKeyframe[] = [
     { time: 0.0, x: 400, y: 700, zoom: 1.0, easing: DEFAULT_EASING },
@@ -143,6 +207,13 @@ export function makeSampleScene(
   ];
 
   const events: SceneEvent[] = [
+    {
+      id: 'evt_sound_jump',
+      type: 'sound',
+      name: 'Jump Sound',
+      time: 4.0,
+      assetId: SAMPLE_SOUND_ASSET_ID,
+    },
     {
       id: 'evt_flash_intro',
       type: 'effect',
@@ -198,7 +269,7 @@ export function makeSampleScene(
     id: `scene_sample_${Date.now()}`,
     name: 'Sample Scene — 10s Demo',
     duration: 10.0,
-    objects: [mapObj, hero, friend],
+    objects: [mapObj, hero, friend, ...pixelObjects],
     camera: { keyframes: camera },
     events,
     tileMap: makeSampleTileMap(),

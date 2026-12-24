@@ -90,11 +90,21 @@ export function makePixelHero(): Character {
     { id: 'root', name: 'root', parentId: null,   length: 0,  angle: 0,              position: { x: 0, y: 0 } },
     { id: 'body', name: 'body', parentId: 'root', length: 60, angle: -Math.PI / 2,   position: { x: 0, y: 0 } },
     { id: 'head', name: 'head', parentId: 'body', length: 24, angle: 0,              position: { x: 0, y: 0 } },
-    { id: 'armL', name: 'armL', parentId: 'body', length: 36, angle: Math.PI / 2 + 0.25, position: { x: 0, y: -44 } },
-    { id: 'armR', name: 'armR', parentId: 'body', length: 36, angle: Math.PI / 2 - 0.25, position: { x: 0, y: -44 } },
-    { id: 'legL', name: 'legL', parentId: 'root', length: 40, angle: Math.PI / 2 + 0.1,  position: { x: -8, y: 60 } },
-    { id: 'legR', name: 'legR', parentId: 'root', length: 40, angle: Math.PI / 2 - 0.1,  position: { x: 8, y: 60 } },
+    { id: 'armL',      name: 'armL',      parentId: 'body', length: 18, angle: Math.PI / 2 + 0.25, position: { x: 0, y: -44 } },
+    { id: 'armLowerL', name: 'armLowerL', parentId: 'armL', length: 18, angle: 0,                   position: { x: 0, y: 0 } },
+    { id: 'armR',      name: 'armR',      parentId: 'body', length: 18, angle: Math.PI / 2 - 0.25, position: { x: 0, y: -44 } },
+    { id: 'armLowerR', name: 'armLowerR', parentId: 'armR', length: 18, angle: 0,                   position: { x: 0, y: 0 } },
+    { id: 'legL',      name: 'legL',      parentId: 'root', length: 20, angle: Math.PI / 2 + 0.1,  position: { x: -8, y: 60 } },
+    { id: 'legLowerL', name: 'legLowerL', parentId: 'legL', length: 20, angle: 0,                   position: { x: 0, y: 0 } },
+    { id: 'legR',      name: 'legR',      parentId: 'root', length: 20, angle: Math.PI / 2 - 0.1,  position: { x: 8, y: 60 } },
+    { id: 'legLowerR', name: 'legLowerR', parentId: 'legR', length: 20, angle: 0,                   position: { x: 0, y: 0 } },
   ]);
+  const ikChains: IKChain[] = [
+    { id: 'ik_armL', name: 'بازوی چپ', boneIds: ['armL', 'armLowerL'], endBoneId: 'armLowerL', enabled: false, solver: 'twoBone' },
+    { id: 'ik_armR', name: 'بازوی راست', boneIds: ['armR', 'armLowerR'], endBoneId: 'armLowerR', enabled: false, solver: 'twoBone' },
+    { id: 'ik_legL', name: 'پای چپ', boneIds: ['legL', 'legLowerL'], endBoneId: 'legLowerL', enabled: true, solver: 'twoBone' },
+    { id: 'ik_legR', name: 'پای راست', boneIds: ['legR', 'legLowerR'], endBoneId: 'legLowerR', enabled: true, solver: 'twoBone' },
+  ];
   return {
     id: 'char_pixelhero',
     name: 'Pixel Hero',
@@ -102,7 +112,7 @@ export function makePixelHero(): Character {
     rootBoneId: 'root',
     clips: {},
     activeClipId: 'idle',
-    ikChains: [],
+    ikChains,
   };
 }
 

@@ -4,11 +4,21 @@
 
 ## وضعیت Git
 
-- آخرین کامیت روی `main`/`origin/main`: `0ae2a33` — «Dope sheet panel with timeline zoom, snap and playhead».
-- کامیت‌های قبلی: `94aac3d` (خروجی MP4 با ffmpeg.wasm)، `f012261` (ویرایشگر کاشی)، `1d035f2` (لایه‌های انیمیشن).
-- **کار کامیت‌نشدهٔ روی دیسک:** `src/core/sampleScene.ts` و `roadmap.md` — صحنهٔ نمونهٔ ۱۰ ثانیه‌ای (جزئیات پایین). تست‌ها (۴۱ تست / ۱۰ فایل)، `tsc --noEmit`، eslint و `npm run build` پاس شده‌اند. تغییرات را فقط وقتی کاربر گفت «git کن» کامیت کن.
+- آخرین کامیت روی `main`: `59227d6` — «10-second sample demo scene with tile map, camera and effects».
+- کامیت‌های قبلی: `0ae2a33` (Dope sheet + timeline)، `94aac3d` (خروجی MP4 با ffmpeg.wasm)، `f012261` (ویرایشگر کاشی)، `1d035f2` (لایه‌های انیمیشن).
+- **کار کامیت‌نشدهٔ روی دیسک:** کاراکتر پیکسلی با IK + صدای نمونه + تست‌های `sampleScene.test.ts` + به‌روزرسانی `roadmap.md`/`HANDOFF.md` (جزئیات پایین). تست‌ها (۴۴ تست / ۱۱ فایل) و `npm run build` پاس شده‌اند. تغییرات را فقط وقتی کاربر گفت «git کن» کامیت کن.
 
 ## چه چیزی تازه ساخته شد
+
+### کاراکتر پیکسلی با IK (کامیت‌نشده)
+- `src/core/sampleCharacters.ts`: `makePixelHero()` حالا دست‌ها و پاها را دو استخوانی دارد (`armL`/`armLowerL`، `legL`/`legLowerL` و ...) و چهار زنجیرهٔ IK دو استخوانی (`ik_armL/R` غیرفعال، `ik_legL/R` فعال با solver `twoBone`).
+- `src/core/pixelSprites.ts`: اسپرایت‌های جدید `px_armLower` و `px_legLower` + `attachPixelHeroSprites` آن‌ها را به استخوان‌های پایینی وصل می‌کند (pivot و z-index مثل قبل).
+- `src/core/sampleScene.ts`: صحنهٔ نمونه حالا یک نمونهٔ Pixel Hero (`obj_pixel_hero`) هم دارد (پارامتر چهارم اختیاری `makeSampleScene`).
+- `src/core/sampleScene.test.ts`: تست‌های زنجیره‌های IK، قرارگیری پیکسل‌هیرو در صحنه و asset/event صوتی.
+
+### صدای نمونه (کامیت‌نشده)
+- `makeSampleSoundDataUrl()` در `sampleScene.ts` — یک WAV کوتاه ۱۶ بیتی (sweep جهش) به صورت data URL، بدون asset خارجی. شناسه: `SAMPLE_SOUND_ASSET_ID = 'snd_jump'`.
+- `sampleLoader.ts` این asset را به `assets` اضافه می‌کند و صحنه یک `SceneEvent` با `type: 'sound'` در ثانیهٔ ۴٫۰ دارد.
 
 ### Dope sheet + Timeline (کامیت‌شده در `0ae2a33`)
 - `src/core/timeline.ts` + `timeline.test.ts` — هلپرهای خالص: `clampTime`, `snapTime`, `timeToX`, `xToTime`, `pixelsPerSecondToFit`, `moveKeyframe`, `posesEqual`, `buildKeyframeRows`.
@@ -16,20 +26,19 @@
 - `index.html` (CSS + دکمهٔ `#openDopeSheet` در `#panelChar` + `<dialog id="dopeSheetDialog">`)، `src/main.ts` (wiring و `dopeSheetRef?.()` در پایان `refreshKeyframeDots`).
 - **دستی در مرورگر بررسی نشده** (روی این ماشین مرورگر نیست).
 
-### صحنهٔ نمونهٔ ۱۰ ثانیه‌ای (کامیت‌نشده — `src/core/sampleScene.ts`)
-- `makeSampleScene` حالا صحنه‌ای ۱۰ ثانیه‌ای می‌سازد: قهرمان (Full Human) از x=300 تا x=1500 راه می‌رود، در ثانیهٔ ۴ می‌پرد و در ۵٫۲ فرود می‌آید؛ دوست (Robot) در سمت راست دست تکان می‌دهد.
+### صحنهٔ نمونهٔ ۱۰ ثانیه‌ای (کامیت‌شده در `59227d6`)
+- `makeSampleScene` صحنه‌ای ۱۰ ثانیه‌ای می‌سازد: قهرمان (Full Human) از x=300 تا x=1500 راه می‌رود، در ثانیهٔ ۴ می‌پرد و در ۵٫۲ فرود می‌آید؛ دوست (Robot) در سمت راست دست تکان می‌دهد؛ Pixel Hero هم در سمت راست idle است.
 - `makeSampleTileMap()` — نقشهٔ ۳۲×۱۸ با tileSize=32: آب (tile 5) در پس‌زمینه با پارالاکس ۰٫۵، چمن/خاک (tile 1/2) در میدگراند، بوته/سنگ (tile 3) در فورگراند، و لایهٔ برخورد برای ردیف‌های ۱۰ تا ۱۳.
 - دوربین: ۶ کی‌فریم تعقیب + زوم + shake هنگام جهش.
-- Eventها: `flash` (شروع)، `shake` (۴٫۰s)، `particles` (۵٫۲s)، `flash` (۷٫۵s)، `fade` (۹٫۲s). **صدای نمونه هنوز اضافه نشده** (به asset صوتی نیاز دارد).
-- `roadmap.md`: تیک‌های «انیمیشن ۱۰ ثانیه‌ای»، «نقشهٔ tile-based با پارالاکس»، «دوربین با حرکت»؛ «Eventها» فقط افکت‌ها انجام شده.
+- Eventها: `sound` (۴٫۰s)، `flash` (شروع)، `shake` (۴٫۰s)، `particles` (۵٫۲s)، `flash` (۷٫۵s)، `fade` (۹٫۲s).
 
 ## قدم بعدی (به ترتیب)
 
-۱. **کاراکتر پیکسلی با IK در صحنهٔ نمونه** — `makePixelHero()` الان `ikChains: []` دارد؛ برایش دو زنجیرهٔ پا/دست تعریف کن و در صحنهٔ نمونه یک نمونه از آن بگذار (اسپرایت‌ها با `attachPixelHeroSprites` اضافه می‌شوند).
-۲. **صدای نمونه** — یک asset صوتی کوچک (data URL) به `assets` اضافه کن و یک `SceneEvent` با `type: 'sound'` و `assetId` در صحنه بگذار.
-۳. **رفع باگ‌های UX / Performance / Error handling** (روز ۴-۵ نقشهٔ راه).
-۴. **مستندات** (روز ۶-۷): مستندات API، نمونه‌های آماده، آموزش ویدیویی.
-۵. بررسی دستی در مرورگر: `npm run dev` → بارگذاری نمونه، Dope sheet، undo/redo، ذخیره/بارگذاری، خروجی MP4 و بازکردن فایل.
+۱. **رفع باگ‌های UX / Performance / Error handling** (روز ۴-۵ نقشهٔ راه):
+   - بررسی `npm run lint` — یک خطای قدیمی در `gifExporter.ts` (`buckets` → `const`) و ۶۷ warning.
+   - در صحنه، `drawSceneCharactersAtTime` هنوز فقط اسکلت خطی می‌کشد و اسپرایت‌های Pixel Hero را رندر نمی‌کند؛ ایده برای بهبود.
+۲. **مستندات** (روز ۶-۷): مستندات API، نمونه‌های آماده، آموزش ویدیویی.
+۳. بررسی دستی در مرورگر: `npm run dev` → بارگذاری نمونه، Dope sheet، undo/redo، ذخیره/بارگذاری، خروجی MP4 و بازکردن فایل.
 
 ## هشدارهای محیطی
 
