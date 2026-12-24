@@ -14,7 +14,7 @@ A browser-based 2D skeletal animation editor and game exporter built with TypeSc
 - **Multi-format export** — WebM, MP4, GIF, PNG sequences, and game-ready PXE bundles
 - **Undo/Redo** — 50-step history with named snapshots
 - **Persistent storage** — IndexedDB auto-save plus JSON project export/import
-- **Sample library** — 4 characters with 8+ ready-to-use animations
+- **Sample library** — 5 characters (including a pixel hero with IK) with 8+ ready-to-use animations
 
 ## 🚀 Quick Start
 
@@ -74,6 +74,9 @@ npm run format        # Auto-format with Prettier
 
 ## 📖 Documentation
 
+- [API Reference](docs/API.md) — Core engine API (types, animation, IK, scene, tile map, events, export)
+- [Tutorial](docs/TUTORIAL.md) — Step-by-step editor guide (Persian)
+- [Examples](docs/EXAMPLES.md) — Ready-to-use code snippets
 - [Contributing Guide](AGENTS.md) — Coding conventions, build commands, and workflow
 - [Roadmap](roadmap.md) — Feature status and development plan (Persian)
 

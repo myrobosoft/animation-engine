@@ -1,0 +1,231 @@
+# 📘 مستندات API هستهٔ موتور
+
+این سند ماژول‌های `src/core/` را توضیح می‌دهد. همهٔ این ماژول‌ها **بدون وابستگی به DOM** هستند (به‌جز `storage.ts` برای IndexedDB/`localStorage` و `ffmpegEncoder.ts` برای بارگذاری wasm) و در تست‌های Vitest با محیط `node` تست می‌شوند.
+
+> لایه‌های `src/render/` (PixiJS) و `src/ui/` (DOM) روی این هسته ساخته شده‌اند و جزو API عمومی هسته نیستند.
+
+---
+
+## ۱. مدل داده — `core/types.ts`
+
+| تایپ | توضیح |
+|------|-------|
+| `Bone` | استخوان: `id`, `parentId`, `length`, `angle`, `position`, `sprite?`, `constraint?` |
+| `BoneSprite` | اسپرایت متصل به استخوان: `imageId`, `scale`, `rotation`, `offset`, `pivot?`, `zIndex?` |
+| `IKChain` | زنجیرهٔ IK: `boneIds`, `endBoneId`, `enabled`, `solver?: 'twoBone' \| 'ccd'`, `iterations?`, `pole?` |
+| `Pose` / `Keyframe` | پوز یک استخوان و یک کی‌فریم شامل `time`, `poses`, `easing` |
+| `Easing` | `linear`, `easeInOut`, `easeIn`, `easeOut`, `bezier` (با `bezier: {x1,y1,x2,y2}`) |
+| `AnimationClip` | کلیپ با `duration`, `loop`, `keyframes` |
+| `AnimationLayer` | لایهٔ ترکیب کلیپ: `clipId`, `weight`, `enabled`, `rootBoneId?` |
+| `Character` | `bones`, `rootBoneId`, `clips`, `activeClipId`, `animationLayers?`, `ikChains` |
+| `Scene` | `duration`, `objects`, `camera`, `events`, `tileMap?` |
+| `SceneEvent` | رویداد `sound` (با `assetId`) یا `effect` (`flash`/`shake`/`fade`/`particles`) |
+| `TileMap` | `columns`, `rows`, `tileSize`, `layers: { background, midground, foreground, collision }` |
+| `Project` | `characters`, `activeCharacterId`, `scenes`, `activeSceneId`, `assets`, `pixelHeroPalette?`, `exportSettings?` |
+
+---
+
+## ۲. اسکلت — `core/skeleton.ts`
+
+```ts
+computeWorldBones(bones, rootId, poseOverrides?): Record<string, WorldBone>
+```
+موقعیت جهانی استخوان‌ها (`start`, `end`, `angleWorld`) را از درخت استخوان و پوز محاسبه می‌کند.
+
+```ts
+pickBoneBySegment(worldBones, point, radius): string | null
+pickBoneByJoint(worldBones, point, radius): { boneId; joint: 'start' | 'end' } | null
+```
+برای انتخاب استخوان/مفصل با کلیک یا درگ روی بوم.
+
+---
+
+## ۳. انیمیشن — `core/animation.ts`
+
+| تابع | توضیح |
+|------|-------|
+| `ease(t, easing)` | اعمال easing (شامل bezier با حل عددی) |
+| `findKeyframePair(clip, time)` | پیدا کردن دو کی‌فریم اطراف زمان و `alpha` (با پشتیبانی loop) |
+| `sampleClip(clip, time)` | نمونه‌گیری پوز در زمان مشخص |
+| `createKeyframe(time, pose, easing?)` | ساخت `Keyframe` |
+| `blendPoses(from, to, weight)` | ترکیب دو پوز با کوتاه‌ترین مسیر زاویه |
+| `applyAnimationLayers(character, basePose, time)` | اعمال لایه‌های انیمیشن با وزن و محدودهٔ استخوانی |
+
+```ts
+const pose = sampleClip(clip, 0.5);
+const blended = blendPoses(poseA, poseB, 0.3);
+```
+
+---
+
+## ۴. موتور انیمیشن — `core/engine.ts`
+
+کلاس `AnimationEngine` وضعیت پخش یک کاراکتر را نگه می‌دارد.
+
+```ts
+const engine = new AnimationEngine(character);
+engine.setClip('walk');          // تغییر فوری کلیپ
+engine.crossfadeTo('run', 0.25); // محو شدن نرم به کلیپ جدید
+engine.play();
+engine.update(performance.now());
+const world = engine.getWorldBones(overrides);
+const poseAt = engine.getPoseAt(1.2, 'walk');
+```
+- `currentClip`, `currentTime`, `playing`, `isCrossfading`
+- `getCurrentBasePose()` / `getCurrentPose()` (با لایه‌ها)
+- `toggle()`, `pause()`
+
+---
+
+## ۵. IK — `core/ik.ts`
+
+| تابع | توضیح |
+|------|-------|
+| `solveTwoBoneIK(worldBones, chain, target, bones)` | حل دقیق دو استخوانی با کسینوس و پشتیبانی `pole` |
+| `solveCCDIK(worldBones, chain, target, bones)` | CCD برای زنجیره‌های ۲+ استخوانی با `iterations` و محدودیت زاویه |
+| `solveIK(...)` | انتخاب خودکار: `solver === 'ccd'` یا طول > ۲ → CCD، وگرنه two-bone |
+| `createDefaultLegChains(bones)` | ساخت زنجیره‌های پیش‌فرض پا برای استخوان‌های `legL`/`legLowerL` |
+
+```ts
+const chain = character.ikChains.find((c) => c.id === 'ik_legL')!;
+const angles = solveIK(world, chain, { x: 40, y: 120 }, character.bones);
+// angles: Record<boneId, relativeAngle>
+```
+خروجی را در `overrides` بدهید و دوباره `getWorldBones(overrides)` یا `computeWorldBones` صدا بزنید.
+محدودیت زاویه از `bone.constraint = { minAngle, maxAngle }` خوانده می‌شود.
+
+---
+
+## ۶. تایم‌لاین و Dope sheet — `core/timeline.ts`
+
+| تابع | توضیح |
+|------|-------|
+| `clampTime(time, duration)` | محدود کردن زمان |
+| `snapTime(time, step)` | اسنپ به نزدیک‌ترین مضرب |
+| `timeToX(t, pxPerSec)` / `xToTime(x, pxPerSec)` | تبدیل زمان ↔ پیکسل |
+| `pixelsPerSecondToFit(duration, width, min?, max?)` | زوم مناسب برای جا شدن کل کلیپ |
+| `moveKeyframe(clip, index, time)` | جابه‌جایی کی‌فریم با حفظ ترتیب و محدودیت `[0, duration]` |
+| `posesEqual(a, b)` | مقایسهٔ پوز دو استخوان |
+| `buildKeyframeRows(clip)` | ردیف‌های Dope sheet (خلاصه + هر استخوان) |
+
+---
+
+## ۷. صحنه و دوربین — `core/scene.ts`، `core/camera.ts`
+
+```ts
+sampleObjectPath(obj, time): { x, y, scale, flipX }   // درون‌یابی مسیر آبجکت + flip خودکار
+addPathKeyframe(obj, kf)                              // افزودن/جایگزینی کی‌فریم مسیر
+hitTestObject(obj, point, time)                       // تست کلیک روی نقشه/کاراکتر
+sortObjectsByZ(objects)                               // مرتب‌سازی بر اساس zIndex
+```
+
+```ts
+sampleCamera(camera, time): { x, y, zoom }
+addCameraKeyframe(camera, kf)
+deleteCameraKeyframe(camera, time): boolean
+```
+
+---
+
+## ۸. نقشهٔ کاشی — `core/tileMap.ts`
+
+- ثابت‌ها: `VISUAL_TILE_LAYERS`, `TILE_LAYER_IDS`, `TILE_PALETTE` (۶ کاشی: چمن، خاک، آجر، سنگ، آب، شن)
+- `createTileMap(columns = 32, rows = 18, tileSize = 32)` — لایه‌ها: background (parallax 0.5)، midground/foreground/collision (parallax 1)
+- `isTileMap(value)` — اعتبارسنجی دادهٔ ذخیره‌شده
+- `paintTileLine(map, cells, from, to, tile)` — الگوریتم Bresenham برای نقاشی خط کاشی
+- `getTileRects(map, layerId, cells?)` — لیست مستطیل‌های غیرخالی برای رندر
+
+---
+
+## ۹. رویدادها — `core/events.ts` و `core/eventRuntime.ts`
+
+```ts
+createSoundEvent(name, time, assetId): SceneEvent
+createEffectEvent(name, time, kind, duration?, intensity?, color?): SceneEvent
+sortEvents(events): SceneEvent[]       // آرایهٔ جدید مرتب‌شده بر اساس time
+eventsInRange(events, from, to): SceneEvent[]
+```
+
+کلاس `EventRuntime` (سمت رندر/پخش):
+```ts
+const runtime = new EventRuntime((id) => project.assets[id]);
+runtime.update(prevTime, time, scene.events, playing, scene.duration);
+const effects = runtime.getActiveEffects(); // { event, elapsed }[]
+runtime.renderEffectAt(event, elapsed);     // { kind, progress, intensity } | null
+runtime.clear();
+```
+- هنگام عبور از زمان رویداد، `sound` پخش و `effect` فعال می‌شود.
+- اگر `duration` بدهید، هنگام loop صحنه زمان سپری‌شدهٔ افکت‌ها درست محاسبه می‌شود.
+- `Audio` فقط وقتی صدا واقعاً پخش شود ساخته می‌شود (در تست‌های node مشکلی ایجاد نمی‌کند).
+
+---
+
+## ۱۰. ذخیره‌سازی و پروژه — `core/serialization.ts`، `core/projectStore.ts`، `core/storage.ts`، `core/history.ts`
+
+```ts
+CURRENT_VERSION // '2.0.0'
+createProject(name, character): Project
+serialize(project): string
+deserialize(json): Project   // اعتبارسنجی و مهاجرت داده‌های قدیمی
+```
+
+کلاس `ProjectStore`:
+```ts
+const store = new ProjectStore(project);
+store.snapshot('add keyframe');   // برای Undo
+store.markDirty();                // autosave با تأخیر ۱٫۵ ثانیه
+await store.saveNow();
+const loaded = await ProjectStore.load(id);
+const fromFile = await ProjectStore.fromBlob(blob);
+store.addAsset(dataUrl);          // برمی‌گرداند: assetId
+store.getAsset(id); store.removeAsset(id);
+store.undo(); store.redo();
+```
+- `History`: ۵۰ مرحله اسنپ‌شات JSON با برچسب.
+- `storage.ts`: IndexedDB (`anim-engine`) + `localStorage` برای آخرین پروژه.
+
+---
+
+## ۱۱. کاراکترهای نمونه و اسپرایت — `core/sampleCharacters.ts`، `core/sampleAnimations.ts`، `core/pixelSprites.ts`، `core/sampleScene.ts`، `core/sampleLoader.ts`
+
+```ts
+buildSampleProject(): Project // پروژهٔ کامل نمونه: ۵ کاراکتر، ۸+ کلیپ، صحنهٔ ۱۰ ثانیه‌ای، نقشه، صدا
+makeStickman() / makeFullHuman() / makeRobot() / makeBird() / makePixelHero()
+getAllSampleClips(character): ClipLibrary
+makePixelHeroAssets(palette?): Record<string, string>
+attachPixelHeroSprites(character): void
+makeSampleTileMap(): TileMap
+makeSampleScene(mainChar, secondChar, mapAssetId, pixelHero?)
+makeSampleSoundDataUrl(): string
+SAMPLE_SOUND_ASSET_ID // 'snd_jump'
+```
+اسپرایت‌های Pixel Hero: `px_body`, `px_head`, `px_arm`, `px_armLower`, `px_leg`, `px_legLower`. پالت قابل تغییر روی `project.pixelHeroPalette` است.
+
+---
+
+## ۱۲. خروجی‌ها — `core/gifExporter.ts`، `core/ffmpegEncoder.ts`، `core/gameExporter.ts`، `core/videoSettings.ts`، `core/recorder.ts`
+
+```ts
+await encodeGif(frames, { width, height, delayMs, loop }, onProgress?): Promise<Blob>
+```
+GIF 256 رنگ با جدول رنگ جهانی، LZW استاندارد و پشتیبانی loop.
+
+```ts
+await encodeMp4({ totalFrames, fps, crf, bitrate, frameFormat, getFrame, onProgress, shouldCancel }): Promise<Blob>
+terminateFfmpeg(); isFfmpegLoaded();
+```
+H.264 با ffmpeg.wasm؛ `getFrame(i)` باید `Uint8Array` فریم RGB/RGBA را برگرداند.
+
+```ts
+exportToGameHTML(project): string // خروجی HTML خودکفا (PXE)
+```
+تنظیمات ویدیو: `qualityPresetFor(bitrate)`, `normalizeVideoSettings(...)`, `buildX264Arguments(...)`, `formatBitrate(...)`, `frameFormatFor(width, height)`.
+
+---
+
+## ۱۳. تست‌ها
+
+```bash
+npm test
+```
+۱۳ فایل تست / ۵۰ تست برای: `skeleton`, `animation`, `engine`, `ik`, `timeline`, `serialization`, `history`, `tileMap`, `videoSettings`, `pixelSprites`, `sampleScene`, `eventRuntime`, `gifExporter`.
