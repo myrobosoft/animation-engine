@@ -53,24 +53,30 @@ export function setupSceneUI(opts: SceneUIOptions): { refresh: () => void } {
   mapUpload.addEventListener('change', async () => {
     const file = mapUpload.files?.[0];
     if (!file) return;
-    const dataUrl = await fileToDataUrl(file);
-    const store = getStore();
-    store.snapshot('upload map');
-    const imageId = store.addAsset(dataUrl);
-    const scene = getScene();
-    let mapObj = scene.objects.find((o) => o.type === 'map') as SceneMapObject | undefined;
-    if (mapObj) {
-      mapObj.imageId = imageId;
-      mapObj.width = parseInt(mapWidthInput.value) || 1920;
-      mapObj.height = parseInt(mapHeightInput.value) || 1080;
-    } else {
-      mapObj = { id: `map_${Date.now()}`, type: 'map', name: 'Map', imageId, width: parseInt(mapWidthInput.value) || 1920, height: parseInt(mapHeightInput.value) || 1080, zIndex: 0 };
-      scene.objects.push(mapObj);
+    try {
+      const dataUrl = await fileToDataUrl(file);
+      const store = getStore();
+      store.snapshot('upload map');
+      const imageId = store.addAsset(dataUrl);
+      const scene = getScene();
+      let mapObj = scene.objects.find((o) => o.type === 'map') as SceneMapObject | undefined;
+      if (mapObj) {
+        mapObj.imageId = imageId;
+        mapObj.width = parseInt(mapWidthInput.value) || 1920;
+        mapObj.height = parseInt(mapHeightInput.value) || 1080;
+      } else {
+        mapObj = { id: `map_${Date.now()}`, type: 'map', name: 'Map', imageId, width: parseInt(mapWidthInput.value) || 1920, height: parseInt(mapHeightInput.value) || 1080, zIndex: 0 };
+        scene.objects.push(mapObj);
+      }
+      store.markDirty();
+      onSceneChanged();
+      refresh();
+    } catch (err) {
+      console.error('[scene] map upload failed', err);
+      alert('خواندن فایل نقشه ناموفق بود');
+    } finally {
+      mapUpload.value = '';
     }
-    store.markDirty();
-    onSceneChanged();
-    refresh();
-    mapUpload.value = '';
   });
 
   btnRemoveMap.addEventListener('click', () => {
@@ -198,8 +204,10 @@ export function setupSceneUI(opts: SceneUIOptions): { refresh: () => void } {
     const scene = getScene();
     const obj = scene.objects.find((o) => o.id === id) as SceneCharacterObject | undefined;
     if (!obj) return false;
+    const store = getStore();
+    store.snapshot('add path keyframe');
     addPathKeyframe(obj, { time: getTime(), x, y, easing: { type: 'easeInOut' } });
-    getStore().markDirty();
+    store.markDirty();
     return true;
   };
 

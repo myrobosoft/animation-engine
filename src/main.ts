@@ -111,6 +111,8 @@ let mode: 'character' | 'scene' = 'character';
 let sceneTime = 0;
 let scenePlaying = false;
 let lastSceneTs = 0;
+let lastEventTime = 0;
+let sceneFrameBusy = false;
 let ikUI: ReturnType<typeof setupIKUI> | null = null;
 let curveEditor: ReturnType<typeof setupCurveEditor> | null = null;
 let refreshCharacterPalette: (() => void) | undefined = undefined;
@@ -323,28 +325,30 @@ app.ticker.add(() => {
 
     updateTimelineUI();
   } else {
+    let sceneDt = 0;
     if (scenePlaying) {
       if (lastSceneTs === 0) lastSceneTs = now;
-      const dt = (now - lastSceneTs) / 1000;
+      sceneDt = Math.min(0.1, (now - lastSceneTs) / 1000);
       lastSceneTs = now;
-      sceneTime += dt;
+      sceneTime += sceneDt;
       const dur = getActiveScene().duration;
       if (sceneTime > dur) sceneTime = sceneTime % dur;
     } else {
       lastSceneTs = 0;
     }
+    if (sceneFrameBusy) return;
+    sceneFrameBusy = true;
     const scene = getActiveScene();
     (async () => {
       try {
         await sceneRenderer.syncMap(scene);
         await renderSceneAtTime(app, store.project, scene, sceneTime);
         drawSceneCharactersAtTime(scene, sceneTime);
-        const evts = (scene as any).events ?? [];
-        const dt = (now - (lastSceneTs || now)) / 1000;
-        eventRuntime?.update(sceneTime - dt, sceneTime, evts, scenePlaying);
+        eventRuntime?.update(lastEventTime, sceneTime, scene.events ?? [], scenePlaying, scene.duration);
+        lastEventTime = sceneTime;
         if (eventRenderer) {
           const activeEffects = eventRuntime?.getActiveEffects() ?? [];
-          eventRenderer.render(activeEffects, app.screen.width, app.screen.height, dt);
+          eventRenderer.render(activeEffects, app.screen.width, app.screen.height, sceneDt);
           const shake = eventRenderer.getShakeOffset(activeEffects);
           if (shake.x !== 0 || shake.y !== 0) {
             sceneWorld.x += shake.x;
@@ -353,6 +357,7 @@ app.ticker.add(() => {
         }
         updateSceneTimelineUI();
       } catch (e) { console.error('[render scene]', e); }
+      finally { sceneFrameBusy = false; }
     })();
   }
 });
@@ -392,6 +397,7 @@ btnReset.addEventListener('click', () => {
     clearLivePose(engine);
   } else {
     sceneTime = 0;
+    lastEventTime = 0;
   }
 });
 
@@ -536,7 +542,7 @@ function updateSceneTimelineUI() {
     dot.style.left = `${(kf.time / dur) * 100}%`;
     track.appendChild(dot);
   }
-  const evts = (scene as any).events ?? [];
+  const evts = scene.events ?? [];
   for (const evt of evts) {
     const dot = document.createElement('div');
     dot.className = 'keyframe-dot event';
@@ -591,6 +597,7 @@ window.addEventListener('mode-change', (e: any) => {
     btnPlay.textContent = engine?.playing ? '⏸ توقف' : '▶ پخش';
   } else {
     scenePlaying = false;
+    lastEventTime = sceneTime;
     btnPlay.textContent = '▶ پخش';
   }
 });
@@ -787,14 +794,19 @@ const btnLoadSample = document.getElementById('btnLoadSample');
 if (btnLoadSample) {
   btnLoadSample.addEventListener('click', async () => {
     if (!confirm('پروژه‌ی نمونه بارگذاری بشه؟ (پروژه‌ی فعلی از دست می‌ره)')) return;
-    const sample = buildSampleProject();
-    store = new ProjectStore(sample);
-    await store.saveNow();
-    charRenderer.clearSpriteCache();
-    sceneRenderer.clear();
-    buildEngineFromStore();
-    (window as any).__refreshSpriteUI?.();
-    toast('نمونه بارگذاری شد ✓');
+    try {
+      const sample = buildSampleProject();
+      store = new ProjectStore(sample);
+      await store.saveNow();
+      charRenderer.clearSpriteCache();
+      sceneRenderer.clear();
+      buildEngineFromStore();
+      (window as any).__refreshSpriteUI?.();
+      toast('نمونه بارگذاری شد ✓');
+    } catch (err) {
+      console.error('[sample] load failed', err);
+      toast('بارگذاری نمونه ناموفق بود', true);
+    }
   });
 }
 

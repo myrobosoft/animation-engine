@@ -24,8 +24,11 @@ export class EventRuntime {
     this.getAsset = getAsset;
   }
 
-  /** هر فریم صدا زده می‌شود — زمان قبلی و فعلی */
-  update(prevTime: number, time: number, events: SceneEvent[], playing: boolean): void {
+  /**
+   * هر فریم صدا زده می‌شود — زمان قبلی و فعلی.
+   * `duration` (اختیاری) برای محاسبهٔ درست زمان سپری‌شده هنگام loop صحنه است.
+   */
+  update(prevTime: number, time: number, events: SceneEvent[], playing: boolean, duration?: number): void {
     if (playing) {
       // گذر از eventها (از prev تا time)
       for (const evt of events) {
@@ -39,9 +42,14 @@ export class EventRuntime {
     }
 
     // آپدیت افکت‌های فعال
-    const dt = time - prevTime;
+    const wrapped = time < prevTime;
+    const dt = playing
+      ? (wrapped && duration && duration > 0
+          ? Math.max(0, duration - prevTime + time)
+          : Math.max(0, time - prevTime))
+      : 0;
     for (const eff of this.activeEffects) {
-      eff.elapsed += Math.max(0, dt);
+      eff.elapsed += dt;
     }
     this.activeEffects = this.activeEffects.filter(
       (e) => (e.event.duration ?? 0.5) > e.elapsed

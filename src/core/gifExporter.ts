@@ -26,7 +26,6 @@ export async function encodeGif(
 
   // ۱. quantize هر فریم به palette یکسان
   const palette = buildGlobalPalette(frames, 256);
-  const paletteSize = palette.length / 3;
 
   // ۲. تبدیل هر فریم به indexed pixels
   const indexedFrames: Uint8Array[] = [];
@@ -50,7 +49,7 @@ export async function encodeGif(
   // Logical Screen Descriptor
   writeU16(out, width);
   writeU16(out, height);
-  out.push(0x80 | 0x70 | 0x00); // global color table, 256 colors
+  out.push(0x80 | 0x70 | 0x07); // global color table, 256 colors (size bits = 7)
   out.push(0);  // background
   out.push(0);  // aspect ratio
 
@@ -86,6 +85,7 @@ export async function encodeGif(
     writeU16(out, 0); writeU16(out, 0);
     writeU16(out, width); writeU16(out, height);
     out.push(0x00);          // no local color table
+    out.push(8);             // LZW minimum code size
 
     // LZW data
     const data = lzwFrames[i];
@@ -142,7 +142,7 @@ function buildGlobalPalette(frames: GifFrame[], maxColors: number): Uint8Array {
 }
 
 function medianCut(samples: [number, number, number][], maxColors: number): [number, number, number][] {
-  let buckets: [number, number, number][][] = [samples];
+  const buckets: [number, number, number][][] = [samples];
   while (buckets.length < maxColors) {
     // انتخاب بزرگ‌ترین bucket
     let maxIdx = 0, maxLen = 0;
@@ -228,13 +228,12 @@ function lzwEncode(indices: Uint8Array, minCodeSize: number): Uint8Array {
       cur = combined;
     } else {
       writeCode(dict.get(cur)!);
-      dict.set(combined, nextCode++);
-      if (nextCode > (1 << codeSize)) {
-        if (codeSize < 12) codeSize++;
-        else {
-          writeCode(clearCode);
-          reset();
-        }
+      if (nextCode < 4096) {
+        dict.set(combined, nextCode++);
+        if (nextCode > (1 << codeSize) && codeSize < 12) codeSize++;
+      } else {
+        writeCode(clearCode);
+        reset();
       }
       cur = c;
     }

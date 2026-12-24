@@ -47,16 +47,20 @@ export function setupEventUI(opts: EventUIOptions): EventUI {
   const btnAddParticles = section.querySelector('#btnAddParticles') as HTMLButtonElement;
   const eventList = section.querySelector('#eventList') as HTMLDivElement;
 
-  // events در scene.events ذخیره می‌شن (که در types باید اضافه شده باشه)
+  // events در scene.events ذخیره می‌شن
   function getEvents(): SceneEvent[] {
-    const scene = getScene() as any;
-    return (scene.events ?? []) as SceneEvent[];
+    return getScene().events ?? [];
   }
 
   function ensureEvents(): SceneEvent[] {
-    const scene = getScene() as any;
+    const scene = getScene();
     if (!scene.events) scene.events = [];
     return scene.events;
+  }
+
+  function sortSceneEvents(): void {
+    const scene = getScene();
+    scene.events = sortEvents(scene.events ?? []);
   }
 
   // ─── افزودن صدا ───
@@ -64,18 +68,24 @@ export function setupEventUI(opts: EventUIOptions): EventUI {
   soundUpload.addEventListener('change', async () => {
     const file = soundUpload.files?.[0];
     if (!file) return;
-    const dataUrl = await fileToDataUrl(file);
-    const store = getStore();
-    store.snapshot('add sound event');
-    const assetId = store.addAsset(dataUrl);
-    const evt = createSoundEvent(file.name.replace(/\.[^.]+$/, ''), getTime(), assetId);
-    ensureEvents().push(evt);
-    sortEvents(ensureEvents());
-    store.markDirty();
-    refresh();
-    onEventsChanged();
-    soundUpload.value = '';
-    toast(`صدا اضافه شد @ ${getTime().toFixed(2)}s`);
+    try {
+      const dataUrl = await fileToDataUrl(file);
+      const store = getStore();
+      store.snapshot('add sound event');
+      const assetId = store.addAsset(dataUrl);
+      const evt = createSoundEvent(file.name.replace(/\.[^.]+$/, ''), getTime(), assetId);
+      ensureEvents().push(evt);
+      sortSceneEvents();
+      store.markDirty();
+      refresh();
+      onEventsChanged();
+      toast(`صدا اضافه شد @ ${getTime().toFixed(2)}s`);
+    } catch (err) {
+      console.error('[event] sound upload failed', err);
+      toast('خواندن فایل صوتی ناموفق بود', true);
+    } finally {
+      soundUpload.value = '';
+    }
   });
 
   // ─── افزودن افکت‌ها ───
@@ -84,7 +94,7 @@ export function setupEventUI(opts: EventUIOptions): EventUI {
     store.snapshot(`add ${kind} event`);
     const evt = createEffectEvent(name, getTime(), kind, dur, intensity, color);
     ensureEvents().push(evt);
-    sortEvents(ensureEvents());
+    sortSceneEvents();
     store.markDirty();
     refresh();
     onEventsChanged();

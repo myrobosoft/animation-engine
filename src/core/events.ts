@@ -1,5 +1,3 @@
-import type { Scene } from './types';
-
 /**
  * انواع event:
  * - sound: پخش صدا در زمان مشخص
