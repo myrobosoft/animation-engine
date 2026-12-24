@@ -11,7 +11,8 @@ A browser-based 2D skeletal animation editor and game exporter built with TypeSc
 - **Scene composition** — Place multiple animated characters and maps with camera control
 - **Timeline & keyframes** — Visual timeline with easing curves and onion skin preview
 - **Event system** — Trigger sounds and effects (flash, shake, fade, particles) at precise times
-- **Multi-format export** — WebM, MP4, GIF, PNG sequences, and game-ready PXE bundles
+- **Multi-format export** — WebM, MP4, GIF, PNG sequences, and a playable standalone HTML game
+- **Game export physics & logic** — Gravity, AABB collision, jump (coyote time/buffer), run, patrol enemies, coins, score, lives and win/lose states
 - **Undo/Redo** — 50-step history with named snapshots
 - **Persistent storage** — IndexedDB auto-save plus JSON project export/import
 - **Sample library** — 5 characters (including a pixel hero with IK) with 8+ ready-to-use animations

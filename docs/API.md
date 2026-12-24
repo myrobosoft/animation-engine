@@ -217,7 +217,18 @@ terminateFfmpeg(); isFfmpegLoaded();
 H.264 با ffmpeg.wasm؛ `getFrame(i)` باید `Uint8Array` فریم RGB/RGBA را برگرداند.
 
 ```ts
-exportToGameHTML(project): string // خروجی HTML خودکفا (PXE)
+exportToGameHTML(project): string // خروجی HTML خودکفا و قابل‌بازی (فیزیک + دشمن + سکه + امتیاز/جان)
+```
+بازی خروجی‌گرفته‌شده شامل کنترل کیبورد (`← →`/`A D`، `Shift` دویدن، `Space` پرش، `Enter` شروع دوباره)، جاذبه، برخورد AABB با لایهٔ collision، coyote time/jump buffer، دشمن‌های گشت‌زن، سکه‌ها، امتیاز، ۳ جان و برد/باخت است.
+
+```ts
+// core/gameLogic.ts — منطق خالص بازی (در HTML خروجی جاسازی می‌شود)
+buildGameEntities(solids): { coins, enemies } // ساخت سکه/دشمن روی سطوح بالای مانع‌ها
+createGameState(spawn, coins, enemies): GameState
+updateGame(state, input, solids, tuning, dt?): GameState
+moveBody(body, solids): void
+overlaps(a, b): boolean
+DEFAULT_GAME_TUNING: GameTuning
 ```
 تنظیمات ویدیو: `qualityPresetFor(bitrate)`, `normalizeVideoSettings(...)`, `buildX264Arguments(...)`, `formatBitrate(...)`, `frameFormatFor(width, height)`.
 
@@ -228,4 +239,4 @@ exportToGameHTML(project): string // خروجی HTML خودکفا (PXE)
 ```bash
 npm test
 ```
-۱۳ فایل تست / ۵۰ تست برای: `skeleton`, `animation`, `engine`, `ik`, `timeline`, `serialization`, `history`, `tileMap`, `videoSettings`, `pixelSprites`, `sampleScene`, `eventRuntime`, `gifExporter`.
+۱۴ فایل تست / ۶۱ تست برای: `skeleton`, `animation`, `engine`, `ik`, `timeline`, `serialization`, `history`, `tileMap`, `videoSettings`, `pixelSprites`, `sampleScene`, `eventRuntime`, `gifExporter`, `gameLogic`.

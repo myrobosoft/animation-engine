@@ -4,9 +4,9 @@
 
 ## وضعیت Git
 
-- آخرین کامیت روی `main`/`origin/main`: `ba5bd6a` — «pixel hero IK chains and sample jump sound».
-- کامیت‌های قبلی: `59227d6` (صحنهٔ نمونهٔ ۱۰ ثانیه‌ای)، `0ae2a33` (Dope sheet + timeline)، `94aac3d` (خروجی MP4)، `f012261` (ویرایشگر کاشی)، `1d035f2` (لایه‌های انیمیشن).
-- **کار کامیت‌نشدهٔ روی دیسک:** رفع باگ‌ها (روز ۴-۵) + تست‌های `eventRuntime.test.ts` و `gifExporter.test.ts` + مستندات `docs/API.md`, `docs/TUTORIAL.md`, `docs/EXAMPLES.md` + به‌روزرسانی `roadmap.md`/`README.md`/`HANDOFF.md`. تست‌ها (۵۰ تست / ۱۳ فایل)، `npm run build` و `npm run lint` (۰ error، ۶۱ warning) پاس شده‌اند. تغییرات را فقط وقتی کاربر گفت «git کن» کامیت کن.
+- آخرین کامیت‌های روی `main`/`origin/main`: `9cd3127` (مستندات: API/آموزش/نمونه‌ها)، `004dc21` (رفع باگ‌ها: dt صحنه، EventRuntime، مرتب‌سازی Event، GIF)، `ba5bd6a` (Pixel Hero IK + صدای نمونه).
+- کامیت‌های قبلی: `59227d6` (صحنهٔ نمونهٔ ۱۰ ثانیه‌ای)، `0ae2a33` (Dope sheet + timeline).
+- **کار کامیت‌نشدهٔ روی دیسک:** رندر اسپرایت‌های استخوانی کاراکترها در صحنه (`src/render/sceneRenderer.ts` + `src/main.ts`) + فیزیک و منطق بازی در خروجی HTML (`src/core/gameLogic.ts` + `src/core/gameExporter.ts` + `src/core/gameLogic.test.ts`) + به‌روزرسانی `roadmap.md`/`README.md`/`docs/API.md`/`HANDOFF.md`. تست‌ها (۶۱ تست / ۱۴ فایل)، `npm run build` و `npm run lint` (۰ error، ۶۰ warning) پاس شده‌اند. تغییرات را فقط وقتی کاربر گفت «git کن» کامیت کن.
 
 ## چه چیزی تازه ساخته شد
 
@@ -46,11 +46,23 @@
 - `docs/EXAMPLES.md` — ۸ نمونه کد آماده از API هسته.
 - `README.md` به لینک‌های مستندات به‌روز شد. آموزش ویدیویی هنوز ضبط نشده است.
 
+### رندر اسپرایت در صحنه (کامیت‌نشده)
+- `SceneRenderer.syncCharacterSprites(...)` در `src/render/sceneRenderer.ts`: برای هر آبجکت کاراکتر یک `PIXI.Container` با transform خودش (x,y,scale,flipX) می‌سازد و اسپرایت استخوان‌ها (با pivot/offset/rotation/zIndex) را زیر خطوط اسکلت رندر می‌کند؛ textureها کش می‌شوند و اسپرایت‌های حذف‌شده پاک می‌شوند.
+- `charGfx` از ابتدا ساخته می‌شود و با `zIndex = 1000` و `charLayer.sortableChildren = true` همیشه بالای اسپرایت‌ها قرار می‌گیرد؛ خطوط اسکلت صحنه حاشیهٔ تیره دارند تا روی اسپرایت‌های رنگی خوانا باشند.
+- `main.ts`: `buildSceneCharacterRenders` (نمونه‌گیری مشترک پوز/مسیر) و `renderSceneAtTime` حالا قبل از کشیدن اسکلت، اسپرایت‌ها را sync می‌کند؛ چون خروجی ویدیو هم از `__renderSceneAtTime` استفاده می‌کند، در Export هم اسپرایت‌ها رندر می‌شوند.
+- **دستی در مرورگر بررسی نشده** (روی این ماشین مرورگر نیست).
+
+### فیزیک و منطق بازی در خروجی HTML (کامیت‌نشده)
+- `src/core/gameLogic.ts` (بدون DOM): `overlaps`, `moveBody` (برخورد AABB جدا روی x/y)، `createGameState`, `updateGame` (جاذبه، پرش با coyote time/jump buffer، راه رفتن/دویدن با Shift، برخورد با دشمن + invulnerability، جمع‌آوری سکه/امتیاز، سقوط/ریسپاون، برد با همهٔ سکه‌ها و باخت با صفر شدن جان‌ها)، `buildGameEntities` (سکه و دشمن گشت‌زن روی سطوح بالای مانع‌ها)، `DEFAULT_GAME_TUNING`.
+- `src/core/gameExporter.ts`: توابع `gameLogic` با `toString()` در اسکریپت HTML جاسازی می‌شوند (پس همان کد تست‌شده در بازی اجرا می‌شود)؛ HUD با ❤️/⭐/🪙، رسم سکه‌ها و دشمن‌ها، overlay برد/باخت، شروع دوباره با Enter، `window.__game.state`، escape شدن `</script>` در JSON و `fallY` بر اساس ارتفاع نقشه.
+- `src/core/gameLogic.test.ts`: ۱۱ تست برای فیزیک/برخورد/پرش/دویدن/سکه/دشمن/سقوط/ساخت entityها/خروجی HTML. سینتکس اسکریپت HTML خروجی نمونه هم با `node --check` بررسی شد.
+- **بازی در مرورگر به‌صورت دستی اجرا نشده** (روی این ماشین مرورگر نیست).
+
 ## قدم بعدی (به ترتیب)
 
-۱. **بررسی دستی در مرورگر** (روی این ماشین مرورگر نیست): `npm run dev` → بارگذاری نمونه، Dope sheet، undo/redo، ذخیره/بارگذاری، خروجی MP4/GIF و بازکردن فایل.
-۲. **بهبود باقی‌مانده:** در صحنه، `drawSceneCharactersAtTime` هنوز فقط اسکلت خطی می‌کشد و اسپرایت‌های Pixel Hero را رندر نمی‌کند (ایده برای بهبود UX).
-۳. پس از تأیید کاربر، کامیت تغییرات کامیت‌نشده (باگ‌فیکس‌ها + مستندات).
+۱. **بررسی دستی در مرورگر** (روی این ماشین مرورگر نیست): `npm run dev` → بارگذاری نمونه، حالت صحنه (اسپرایت Pixel Hero + خطوط اسکلت)، Dope sheet، undo/redo، ذخیره/بارگذاری، خروجی MP4/GIF، خروجی بازی HTML (حرکت/پرش/سکه/دشمن/برد و باخت) و بازکردن فایل.
+۲. ادامهٔ فاز ۲ نقشهٔ راه: R3 (رندرر ۳D)، Level editor/Triggerها، صدا در بازی (افکت/موسیقی)، کنترل لمسی، یا ضبط آموزش ویدیویی.
+۳. پس از تأیید کاربر، کامیت تغییرات کامیت‌نشده (رندر اسپرایت صحنه + فیزیک/منطق بازی + مستندات به‌روز).
 
 ## هشدارهای محیطی
 
