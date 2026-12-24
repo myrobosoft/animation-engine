@@ -13,6 +13,7 @@ import { getLastProjectId } from './core/storage';
 import { setupStorageUI } from './ui/storageUI';
 import { setupBoneEditor, getLivePose, setLivePose, clearLivePose } from './ui/boneEditor';
 import { setupSpriteUI } from './ui/spriteUI';
+import { setupAssetBrowserUI } from './ui/assetBrowserUI';
 import { computeWorldBones, pickBoneBySegment } from './core/skeleton';
 import { setupAnimationLayersUI } from './ui/animationLayersUI';
 import { setupDopeSheetUI } from './ui/dopeSheetUI';
@@ -24,6 +25,8 @@ import { setupSceneDrag } from './ui/sceneDrag';
 import { setupCameraUI } from './ui/cameraUI';
 import { setupExportUI } from './ui/exportUI';
 import { setupGameExportUI } from './ui/gameExportUI';
+import { setupSpineExportUI } from './ui/spineExportUI';
+import { setupGodotExportUI } from './ui/godotExportUI';
 import { setupIKUI, getIKTargets, clearIKTargets } from './ui/ikUI';
 import { setupCurveEditor } from './ui/curveEditor';
 import { applyPoseTemplate } from './core/poseLibrary';
@@ -143,6 +146,7 @@ function buildEngineFromStore() {
   (window as any).__refreshClipSelector?.();
   refreshCharacterPalette?.();
   refreshAnimationLayers?.();
+  (window as any).__refreshAssetBrowser?.();
 }
 
 // ─────────────────────────────────────────
@@ -245,6 +249,7 @@ async function renderSceneAtTime(
   const cam = sampleCamera(scene.camera, time);
   applyCamera(sceneWorld, cam, appInstance.screen.width, appInstance.screen.height);
   sceneRenderer.syncTileMap(scene.tileMap, cam);
+  sceneRenderer.syncLevelObjects(scene.objects.filter((o) => o.type === 'level'));
   const renders = buildSceneCharacterRenders(project, scene, time);
   await sceneRenderer.syncCharacterSprites(
     renders.map(({ obj, transform, char, world }) => ({
@@ -445,8 +450,8 @@ btnAddKey.addEventListener('click', () => {
   } else {
     if (!selectedObjectId) { toast('اول یک آبجکت انتخاب کن', true); return; }
     const scene = getActiveScene();
-    const obj = scene.objects.find((o) => o.id === selectedObjectId) as SceneCharacterObject | undefined;
-    if (!obj) return;
+    const obj = scene.objects.find((o) => o.id === selectedObjectId);
+    if (!obj || obj.type !== 'character') { toast('آبجکت کاراکتر انتخاب کن', true); return; }
     const cur = sampleObjectPath(obj, sceneTime);
     (window as any).__addPathKeyframeForSelected?.(cur.x, cur.y);
     toast(`path keyframe @ ${sceneTime.toFixed(2)}s`);
@@ -466,8 +471,8 @@ btnDeleteKey.addEventListener('click', () => {
   } else {
     if (!selectedObjectId) return;
     const scene = getActiveScene();
-    const obj = scene.objects.find((o) => o.id === selectedObjectId) as SceneCharacterObject | undefined;
-    if (!obj) return;
+    const obj = scene.objects.find((o) => o.id === selectedObjectId);
+    if (!obj || obj.type !== 'character') return;
     const idx = obj.path.findIndex((k) => Math.abs(k.time - sceneTime) < 0.05);
     if (idx < 0) { toast('کی‌فریمی نزدیک این زمان نیست', true); return; }
     if (obj.path.length <= 1) { toast('حداقل یک کی‌فریم لازمه', true); return; }
@@ -578,8 +583,8 @@ function updateSceneTimelineUI() {
     track.appendChild(dot);
   }
   if (selectedObjectId) {
-    const obj = scene.objects.find((o) => o.id === selectedObjectId) as SceneCharacterObject | undefined;
-    if (obj) {
+    const obj = scene.objects.find((o) => o.id === selectedObjectId);
+    if (obj && obj.type === 'character') {
       for (const kf of obj.path) {
         const dot = document.createElement('div');
         dot.className = 'keyframe-dot';
@@ -709,6 +714,14 @@ refreshCharacterPalette = setupCharacterPaletteUI(
   () => charRenderer.clearSpriteCache()
 );
 refreshAnimationLayers = setupAnimationLayersUI(() => store, () => engine.character);
+setupAssetBrowserUI(
+  () => store,
+  () => {
+    charRenderer.clearSpriteCache();
+    sceneRenderer.clear();
+    buildEngineFromStore();
+  }
+);
 
 dopeSheetRef = setupDopeSheetUI({
   getStore: () => store,
@@ -786,6 +799,8 @@ setupExportUI({
 });
 
 setupGameExportUI(() => store);
+setupSpineExportUI(() => store);
+setupGodotExportUI(() => store);
 
 ikUI = setupIKUI(() => store, () => engine);
 curveEditor = setupCurveEditor(() => store);

@@ -11,8 +11,12 @@ A browser-based 2D skeletal animation editor and game exporter built with TypeSc
 - **Scene composition** — Place multiple animated characters and maps with camera control
 - **Timeline & keyframes** — Visual timeline with easing curves and onion skin preview
 - **Event system** — Trigger sounds and effects (flash, shake, fade, particles) at precise times
-- **Multi-format export** — WebM, MP4, GIF, PNG sequences, and a playable standalone HTML game
+- **Multi-format export** — WebM, MP4, GIF, PNG sequences, a playable standalone HTML game, Spine JSON, and a Godot 4 project ZIP
 - **Game export physics & logic** — Gravity, AABB collision, jump (coyote time/buffer), run, patrol enemies, coins, score, lives and win/lose states
+- **Game controls & audio** — Keyboard and on-screen touch controls, WebAudio sound effects and looping background music with mute toggle
+- **Level objects** — Place draggable spawn, coin and enemy markers on the scene; the HTML game export uses them directly
+- **Timed triggers** — Scene effect/sound events fire once at their time during gameplay (flash, shake, fade, particles, audio)
+- **Asset browser** — Browse project images/audio with preview, playback, size, usage list and undoable delete
 - **Undo/Redo** — 50-step history with named snapshots
 - **Persistent storage** — IndexedDB auto-save plus JSON project export/import
 - **Sample library** — 5 characters (including a pixel hero with IK) with 8+ ready-to-use animations
@@ -77,6 +81,7 @@ npm run format        # Auto-format with Prettier
 
 - [API Reference](docs/API.md) — Core engine API (types, animation, IK, scene, tile map, events, export)
 - [Tutorial](docs/TUTORIAL.md) — Step-by-step editor guide (Persian)
+- [Game Guide](docs/GAME_GUIDE.md) — Building, playing and customizing the exported HTML game, and Godot export (Persian)
 - [Examples](docs/EXAMPLES.md) — Ready-to-use code snippets
 - [Contributing Guide](AGENTS.md) — Coding conventions, build commands, and workflow
 - [Roadmap](roadmap.md) — Feature status and development plan (Persian)
@@ -84,3 +89,7 @@ npm run format        # Auto-format with Prettier
 ## 📄 License
 
 No license has been chosen yet (MIT or GPL is under consideration in the roadmap).
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md). Released under the [MIT License](LICENSE).

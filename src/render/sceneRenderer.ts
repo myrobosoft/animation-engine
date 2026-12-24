@@ -1,5 +1,5 @@
 import * as PIXI from 'pixi.js';
-import type { Character, Scene, SceneMapObject, TileMap, Vec2 } from '../core/types';
+import type { Character, Scene, SceneLevelObject, SceneMapObject, TileMap, Vec2 } from '../core/types';
 import type { WorldBone } from '../core/skeleton';
 import type { ObjectWorldTransform } from '../core/scene';
 import { getTileRects, TILE_PALETTE, VISUAL_TILE_LAYERS } from '../core/tileMap';
@@ -32,6 +32,7 @@ export class SceneRenderer {
   private charSprites = new Map<string, CharSpriteEntry>();
   private textureCache = new Map<string, PIXI.Texture>();
   private charGfx: PIXI.Graphics;
+  private levelGfx = new PIXI.Graphics();
   private getAsset: (id: string) => string | undefined;
 
   constructor(container: PIXI.Container, getAsset: (id: string) => string | undefined) {
@@ -41,6 +42,8 @@ export class SceneRenderer {
     this.charLayer.addChild(this.spriteLayer);
     this.charGfx = new PIXI.Graphics();
     this.charGfx.zIndex = 1000; // همیشه بالای اسپرایت‌ها
+    this.levelGfx.zIndex = 950;
+    this.charLayer.addChild(this.levelGfx);
     this.charLayer.addChild(this.charGfx);
     container.addChild(this.mapLayer);
     container.addChild(this.tileGraphics.background, this.tileGraphics.midground);
@@ -119,6 +122,26 @@ export class SceneRenderer {
       if (activeObjects.has(objectId)) continue;
       entry.container.destroy({ children: true });
       this.charSprites.delete(objectId);
+    }
+  }
+
+  /** نشانگرهای آبجکت‌های بازی (دشمن/سکه/شروع) را در صحنه رسم می‌کند. */
+  syncLevelObjects(objects: SceneLevelObject[]): void {
+    const g = this.levelGfx;
+    g.clear();
+    for (const obj of objects) {
+      if (obj.kind === 'enemy') {
+        g.rect(obj.x - 14, obj.y - 28, 28, 28).fill({ color: 0xc93b3b, alpha: 0.9 });
+        g.rect(obj.x - 8, obj.y - 21, 5, 5).fill(0xffffff);
+        g.rect(obj.x + 3, obj.y - 21, 5, 5).fill(0xffffff);
+      } else if (obj.kind === 'coin') {
+        g.circle(obj.x, obj.y, 10).fill({ color: 0xffd23f, alpha: 0.95 }).stroke({ width: 2, color: 0xb8860b });
+      } else {
+        // نقطهٔ شروع: پایه و پرچم سبز
+        g.rect(obj.x - 3, obj.y - 44, 2, 44).fill(0x2e7d32);
+        g.moveTo(obj.x - 1, obj.y - 44).lineTo(obj.x + 18, obj.y - 36).lineTo(obj.x - 1, obj.y - 28).fill(0x66bb6a);
+        g.ellipse(obj.x, obj.y, 10, 4).fill({ color: 0x2e7d32, alpha: 0.6 });
+      }
     }
   }
 
@@ -212,5 +235,6 @@ export class SceneRenderer {
     this.charSprites.clear();
     this.textureCache.clear();
     this.charGfx.clear();
+    this.levelGfx.clear();
   }
 }

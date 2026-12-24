@@ -219,13 +219,39 @@ H.264 با ffmpeg.wasm؛ `getFrame(i)` باید `Uint8Array` فریم RGB/RGBA �
 ```ts
 exportToGameHTML(project): string // خروجی HTML خودکفا و قابل‌بازی (فیزیک + دشمن + سکه + امتیاز/جان)
 ```
-بازی خروجی‌گرفته‌شده شامل کنترل کیبورد (`← →`/`A D`، `Shift` دویدن، `Space` پرش، `Enter` شروع دوباره)، جاذبه، برخورد AABB با لایهٔ collision، coyote time/jump buffer، دشمن‌های گشت‌زن، سکه‌ها، امتیاز، ۳ جان و برد/باخت است.
+بازی خروجی‌گرفته‌شده شامل کنترل کیبورد (`← →`/`A D`، `Shift` دویدن، `Space` پرش، `P`/`Esc` توقف، `Enter` شروع دوباره، `M` قطع/وصل صدا و موسیقی) و کنترل لمسی (دکمه‌های چپ/راست/دویدن/پرش)، جاذبه، برخورد AABB با لایهٔ collision، coyote time/jump buffer، دشمن‌های گشت‌زن (با پرش روی آن‌ها از بین می‌روند و امتیاز می‌دهند)، سکه‌ها، امتیاز، ۳ جان، افکت‌های صوتی WebAudio (jump/coin/hurt/stomp/win/over)، موسیقی پس‌زمینهٔ حلقه‌ای، اجرای Triggerهای زمانی صحنه (افکت‌های flash/shake/fade/particles و صدای asset)، محدود شدن دوربین به محدودهٔ نقشه (`tileMapWidth`/`tileMapHeight`) و برد/باخت است.
 
 ```ts
+// core/spineExporter.ts — خروجی Spine JSON 4.2
+buildSpineSkeleton(character): SpineSkeleton
+exportToSpineJSON(character): string
+exportProjectToSpineJSON(project, characterId?): string // کاراکتر مشخص، فعال یا اول
+```
+خروجی شامل `bones` (سلسله‌مراتب با مختصات/زاویهٔ درجه)، `slots` و `skins` برای استخوان‌های دارای اسپرایت، و `animations` با کلیدهای `rotate`/`translate` و منحنی‌های easing (cubic-bezier برای bezier/easeIn/easeOut/easeInOut) است. دکمهٔ «🦴 Spine JSON» در نوار بالا کاراکتر فعال را دانلود می‌کند.
+
+```ts
+// core/godotExporter.ts — خروجی پروژهٔ Godot 4
+buildGodotProject(project): { 'project.godot': string, 'main.tscn': string, 'game.gd': string }
+exportGodotZip(project): Uint8Array // ZIP پروژهٔ Godot (روش store)
+
+// core/zip.ts — نویسندهٔ ZIP بدون dependency
+createZip(files, modified?): Uint8Array
+crc32(data): number
+
+// core/assets.ts — مدیریت assetهای پروژه (برای مرور assetها)
+listProjectAssets(project): AssetEntry[] // { id, kind: 'image'|'audio'|'other', dataUrl, bytes }
+getAssetKind(dataUrl): AssetKind
+getAssetUsages(project, assetId): { kind: 'sprite'|'map'|'event', label }[]
+deleteAsset(project, assetId): void // حذف asset + پاک کردن ارجاع‌های اسپرایت/نقشه/Event
+formatBytes(bytes): string
+
 // core/gameLogic.ts — منطق خالص بازی (در HTML خروجی جاسازی می‌شود)
 buildGameEntities(solids): { coins, enemies } // ساخت سکه/دشمن روی سطوح بالای مانع‌ها
-createGameState(spawn, coins, enemies): GameState
-updateGame(state, input, solids, tuning, dt?): GameState
+mapSoundEvents(events, assets): Partial<Record<GameSfx, string>> // نگاشت Eventهای صوتی صحنه به اکشن‌های بازی
+buildLevelEntities(objects, solids): { coins, enemies, spawn? } // ساخت موجودیت‌ها از آبجکت‌های صحنه (kind: enemy/coin/spawn)
+buildGameTriggers(events, assets): GameTrigger[] // Triggerهای زمانی (افکت‌ها + صداهای نگاشت‌نشده) مرتب بر اساس زمان
+createGameState(spawn, coins, enemies): GameState // شامل sfx: GameSfx[]
+updateGame(state, input, solids, tuning, dt?): GameState // رویدادهای صوتی فریم را در state.sfx می‌گذارد
 moveBody(body, solids): void
 overlaps(a, b): boolean
 DEFAULT_GAME_TUNING: GameTuning
@@ -239,4 +265,4 @@ DEFAULT_GAME_TUNING: GameTuning
 ```bash
 npm test
 ```
-۱۴ فایل تست / ۶۱ تست برای: `skeleton`, `animation`, `engine`, `ik`, `timeline`, `serialization`, `history`, `tileMap`, `videoSettings`, `pixelSprites`, `sampleScene`, `eventRuntime`, `gifExporter`, `gameLogic`.
+۱۸ فایل تست / ۸۳ تست برای: `skeleton`, `animation`, `engine`, `ik`, `timeline`, `serialization`, `history`, `tileMap`, `videoSettings`, `pixelSprites`, `sampleScene`, `eventRuntime`, `gifExporter`, `gameLogic`, `spineExporter`, `assets`, `godotExporter`, `zip`.

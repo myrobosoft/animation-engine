@@ -83,6 +83,10 @@ export function hitTestObject(
       point.y >= 0 && point.y <= obj.height
     );
   }
+  if (obj.type === 'level') {
+    const cy = obj.kind === 'enemy' ? obj.y - 14 : obj.kind === 'spawn' ? obj.y - 22 : obj.y;
+    return Math.hypot(point.x - obj.x, point.y - cy) < 30;
+  }
   // کاراکتر: یک دایره‌ی قابل کلیک به شعاع 40 در اطراف پاش
   const t = sampleObjectPath(obj, time);
   const dx = point.x - t.x;

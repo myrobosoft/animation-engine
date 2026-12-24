@@ -130,7 +130,19 @@ export interface PathKeyframe {
   easing: Easing;
 }
 
-export type SceneObject = SceneCharacterObject | SceneMapObject;
+export type LevelObjectKind = 'enemy' | 'coin' | 'spawn';
+
+export interface SceneLevelObject {
+  id: string;
+  type: 'level';
+  kind: LevelObjectKind;
+  name: string;
+  x: number;
+  y: number;
+  zIndex: number;
+}
+
+export type SceneObject = SceneCharacterObject | SceneMapObject | SceneLevelObject;
 
 export interface CameraKeyframe {
   time: number;

@@ -1,5 +1,5 @@
 import type { ProjectStore } from '../core/projectStore';
-import type { SceneCharacterObject, SceneMapObject } from '../core/types';
+import type { LevelObjectKind, SceneCharacterObject, SceneLevelObject, SceneMapObject } from '../core/types';
 import { addPathKeyframe } from '../core/scene';
 
 export interface SceneUIOptions {
@@ -36,6 +36,113 @@ export function setupSceneUI(opts: SceneUIOptions): { refresh: () => void } {
   objectList.parentElement?.appendChild(clipPanel);
 
   const objClipSelect = clipPanel.querySelector('#objClipSelect') as HTMLSelectElement;
+
+  // بخش آبجکت‌های بازی (دشمن/سکه/نقطهٔ شروع) در پنل صحنه
+  const levelSection = document.createElement('div');
+  levelSection.className = 'section';
+  levelSection.innerHTML = `<h3>🧩 آبجکت‌های بازی</h3>
+<div class="row">
+  <button id="btnAddEnemyObj" type="button">👾 دشمن</button>
+  <button id="btnAddCoinObj" type="button">🪙 سکه</button>
+  <button id="btnAddSpawnObj" type="button">🚩 شروع</button>
+</div>
+<div id="levelObjectList"></div>
+<div id="levelObjCoords" style="display:none; margin-top:6px">
+  <label>X:</label> <input type="number" id="levelObjX" style="width:72px" />
+  <label>Y:</label> <input type="number" id="levelObjY" style="width:72px" />
+</div>`;
+  const cameraSection = Array.from(panelScene.querySelectorAll('.section')).find((el) =>
+    el.querySelector('h3')?.textContent?.includes('دوربین')
+  );
+  if (cameraSection) panelScene.insertBefore(levelSection, cameraSection);
+  else panelScene.appendChild(levelSection);
+
+  const levelObjectList = levelSection.querySelector('#levelObjectList') as HTMLDivElement;
+  const levelObjCoords = levelSection.querySelector('#levelObjCoords') as HTMLDivElement;
+  const levelObjX = levelSection.querySelector('#levelObjX') as HTMLInputElement;
+  const levelObjY = levelSection.querySelector('#levelObjY') as HTMLInputElement;
+
+  function addLevelObject(kind: LevelObjectKind) {
+    const store = getStore();
+    store.snapshot(`add ${kind} object`);
+    const scene = getScene();
+    const map = scene.tileMap;
+    const baseX = map ? Math.round((map.columns * map.tileSize) / 2) : 320;
+    const groundY = map ? Math.round((map.rows - 2) * map.tileSize) : 420;
+    const labels: Record<LevelObjectKind, string> = { enemy: 'دشمن', coin: 'سکه', spawn: 'شروع' };
+    const count = scene.objects.filter((o) => o.type === 'level' && o.kind === kind).length + 1;
+    const obj: SceneLevelObject = {
+      id: `level_${kind}_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
+      type: 'level',
+      kind,
+      name: `${labels[kind]} ${count}`,
+      x: baseX,
+      y: kind === 'coin' ? groundY - 70 : groundY,
+      zIndex: 5,
+    };
+    scene.objects.push(obj);
+    store.markDirty();
+    onSelectObject(obj.id);
+    onSceneChanged();
+    refresh();
+  }
+
+  levelSection.querySelector('#btnAddEnemyObj')!.addEventListener('click', () => addLevelObject('enemy'));
+  levelSection.querySelector('#btnAddCoinObj')!.addEventListener('click', () => addLevelObject('coin'));
+  levelSection.querySelector('#btnAddSpawnObj')!.addEventListener('click', () => addLevelObject('spawn'));
+
+  function updateSelectedLevelCoords() {
+    const id = getSelectedObject();
+    const obj = id ? (getScene().objects.find((o) => o.id === id && o.type === 'level') as SceneLevelObject | undefined) : undefined;
+    if (!obj) {
+      levelObjCoords.style.display = 'none';
+      return;
+    }
+    levelObjCoords.style.display = 'block';
+    levelObjX.value = String(Math.round(obj.x));
+    levelObjY.value = String(Math.round(obj.y));
+  }
+
+  const onCoordChange = () => {
+    const id = getSelectedObject();
+    const obj = id ? (getScene().objects.find((o) => o.id === id && o.type === 'level') as SceneLevelObject | undefined) : undefined;
+    if (!obj) return;
+    obj.x = Number(levelObjX.value) || 0;
+    obj.y = Number(levelObjY.value) || 0;
+    getStore().markDirty();
+    onSceneChanged();
+  };
+  levelObjX.addEventListener('change', onCoordChange);
+  levelObjY.addEventListener('change', onCoordChange);
+
+  function refreshLevelList() {
+    levelObjectList.innerHTML = '';
+    const scene = getScene();
+    const levels = scene.objects.filter((o) => o.type === 'level') as SceneLevelObject[];
+    const sel = getSelectedObject();
+    const icons: Record<LevelObjectKind, string> = { enemy: '👾', coin: '🪙', spawn: '🚩' };
+    for (const obj of levels) {
+      const div = document.createElement('div');
+      div.className = 'objectItem' + (obj.id === sel ? ' selected' : '');
+      div.innerHTML = `<span>${icons[obj.kind]} ${obj.name}</span>`;
+      const del = document.createElement('span');
+      del.className = 'del';
+      del.textContent = '✕';
+      del.onclick = (e) => {
+        e.stopPropagation();
+        const store = getStore();
+        store.snapshot('delete level object');
+        scene.objects = scene.objects.filter((o) => o.id !== obj.id);
+        store.markDirty();
+        onSelectObject(null);
+        onSceneChanged();
+        refresh();
+      };
+      div.appendChild(del);
+      div.onclick = () => { onSelectObject(obj.id); refresh(); };
+      levelObjectList.appendChild(div);
+    }
+  }
 
   function setMode(m: 'character' | 'scene') {
     panelChar.style.display = m === 'character' ? '' : 'none';
@@ -194,6 +301,8 @@ export function setupSceneUI(opts: SceneUIOptions): { refresh: () => void } {
     }
     refreshObjectList();
     refreshClipPanel();
+    refreshLevelList();
+    updateSelectedLevelCoords();
   }
 
   refresh();

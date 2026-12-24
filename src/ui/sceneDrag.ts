@@ -1,6 +1,6 @@
 import type { Application } from 'pixi.js';
 import type { ProjectStore } from '../core/projectStore';
-import type { Scene, SceneCharacterObject } from '../core/types';
+import type { Scene, SceneCharacterObject, SceneLevelObject } from '../core/types';
 import { sampleObjectPath } from '../core/scene';
 
 export interface SceneDragOptions {
@@ -20,7 +20,7 @@ export function setupSceneDrag(opts: SceneDragOptions): void {
   stage.eventMode = 'static';
   stage.hitArea = app.screen;
 
-  let dragging: { objId: string; offsetX: number; offsetY: number } | null = null;
+  let dragging: { kind: 'character' | 'level'; objId: string; offsetX: number; offsetY: number } | null = null;
 
   function screenToWorld(sx: number, sy: number): { x: number; y: number } {
     const cam = getCamera();
@@ -30,7 +30,7 @@ export function setupSceneDrag(opts: SceneDragOptions): void {
     };
   }
 
-  function pickObject(wp: { x: number; y: number }): SceneCharacterObject | null {
+  function pickObject(wp: { x: number; y: number }): SceneCharacterObject | SceneLevelObject | null {
     const scene = getScene();
     const time = getTime();
     const chars = scene.objects.filter((o) => o.type === 'character') as SceneCharacterObject[];
@@ -42,6 +42,11 @@ export function setupSceneDrag(opts: SceneDragOptions): void {
       const dy = wp.y - (t.y - 40);
       if (Math.hypot(dx, dy) < 70) return obj;
     }
+    const levels = scene.objects.filter((o) => o.type === 'level') as SceneLevelObject[];
+    for (const obj of levels) {
+      const cy = obj.kind === 'enemy' ? obj.y - 14 : obj.kind === 'spawn' ? obj.y - 22 : obj.y;
+      if (Math.hypot(wp.x - obj.x, wp.y - cy) < 30) return obj;
+    }
     return null;
   }
 
@@ -52,12 +57,22 @@ export function setupSceneDrag(opts: SceneDragOptions): void {
     const wp = screenToWorld(e.global.x, e.global.y);
     const hit = pickObject(wp);
     if (hit) {
-      const t = sampleObjectPath(hit, getTime());
-      dragging = {
-        objId: hit.id,
-        offsetX: wp.x - t.x,
-        offsetY: wp.y - t.y,
-      };
+      if (hit.type === 'level') {
+        dragging = {
+          kind: 'level',
+          objId: hit.id,
+          offsetX: wp.x - hit.x,
+          offsetY: wp.y - hit.y,
+        };
+      } else {
+        const t = sampleObjectPath(hit, getTime());
+        dragging = {
+          kind: 'character',
+          objId: hit.id,
+          offsetX: wp.x - t.x,
+          offsetY: wp.y - t.y,
+        };
+      }
       onSelectObject(hit.id);
       app.canvas.style.cursor = 'grabbing';
     } else {
@@ -76,10 +91,18 @@ export function setupSceneDrag(opts: SceneDragOptions): void {
     }
     const wp = screenToWorld(e.global.x, e.global.y);
     const scene = getScene();
-    const obj = scene.objects.find((o) => o.id === dragging!.objId) as SceneCharacterObject | undefined;
-    if (!obj) return;
+    const found = scene.objects.find((o) => o.id === dragging!.objId);
+    if (!found) return;
     const newX = wp.x - dragging.offsetX;
     const newY = wp.y - dragging.offsetY;
+    if (dragging.kind === 'level' && found.type === 'level') {
+      found.x = newX;
+      found.y = newY;
+      getStore().markDirty();
+      onChanged();
+      return;
+    }
+    const obj = found as SceneCharacterObject;
     // جابه‌جایی transform
     obj.transform.x = newX;
     obj.transform.y = newY;

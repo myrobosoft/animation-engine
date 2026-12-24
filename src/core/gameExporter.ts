@@ -3,7 +3,10 @@ import { getTileRects } from './tileMap';
 import {
   DEFAULT_GAME_TUNING,
   buildGameEntities,
+  buildGameTriggers,
+  buildLevelEntities,
   createGameState,
+  mapSoundEvents,
   moveBody,
   overlaps,
   updateGame,
@@ -31,12 +34,32 @@ export function exportToGameHTML(project: Project): string {
   #hud { position:absolute; top:12px; left:12px; background:rgba(0,0,0,.6); padding:8px 14px; border-radius:8px; font-size:13px; z-index:10; color:#fff; }
   #controls { position:absolute; bottom:12px; right:12px; background:rgba(0,0,0,.6); padding:8px 14px; border-radius:8px; font-size:11px; color:#aaa; line-height:1.6; z-index:10; }
   #controls kbd { background:#333; padding:1px 6px; border-radius:3px; color:#fff; }
+  #touch { position:absolute; inset:0; pointer-events:none; user-select:none; touch-action:none; display:none; z-index:9; }
+  #touch .pad { position:absolute; bottom:14px; display:flex; gap:10px; pointer-events:auto; }
+  #touch .left { left:14px; }
+  #touch .right { right:14px; }
+  #touch button { width:58px; height:58px; border-radius:50%; border:2px solid rgba(255,255,255,.35); background:rgba(0,0,0,.45); color:#fff; font-size:22px; touch-action:none; user-select:none; -webkit-user-select:none; }
+  #touch button.active { background:rgba(255,209,102,.55); transform:scale(.94); }
+  @media (pointer: coarse), (max-width: 720px) {
+    #touch { display:block; }
+    #controls { display:none; }
+  }
 </style>
 </head>
 <body>
 <div id="game"><div id="viewport"><canvas id="c"></canvas>
 <div id="hud"><div>🎮 ${escapeHtml(project.name)}</div><div id="hud-stats" style="font-size:11px;color:#ffd166;margin-top:4px">❤️ 3 · ⭐ 0</div><div style="font-size:10px;color:#888;margin-top:4px" id="hud-pos">x: 0 y: 0</div></div>
-<div id="controls"><div><kbd>← →</kbd> حرکت</div><div><kbd>Shift</kbd> دویدن</div><div><kbd>Space</kbd> پرش</div><div><kbd>Enter</kbd> شروع دوباره</div></div>
+<div id="controls"><div><kbd>← →</kbd> حرکت</div><div><kbd>Shift</kbd> دویدن</div><div><kbd>Space</kbd> پرش</div><div><kbd>P</kbd> توقف</div><div><kbd>Enter</kbd> شروع دوباره</div><div><kbd>M</kbd> قطع/وصل صدا</div></div>
+<div id="touch">
+  <div class="pad left">
+    <button type="button" data-touch="left" aria-label="چپ">◀</button>
+    <button type="button" data-touch="right" aria-label="راست">▶</button>
+  </div>
+  <div class="pad right">
+    <button type="button" data-touch="run" aria-label="دویدن">🏃</button>
+    <button type="button" data-touch="jump" aria-label="پرش">⤒</button>
+  </div>
+</div>
 </div></div>
 <script>
 const GAME_DATA = ${dataJson};
@@ -47,8 +70,128 @@ cv.width = LW; cv.height = LH;
 const ctx = cv.getContext('2d');
 const CAM = { x: 0, y: 0 };
 const keys = {};
+const touchState = { left: false, right: false, run: false };
 let jumpPressed = false;
 let restartPressed = false;
+let muted = false;
+let paused = false;
+let audioCtx = null;
+let musicTimer = null;
+let firedTriggers = {};
+let particles = [];
+const fx = { flashUntil: 0, flashStart: 0, flashColor: '#ffffff', flashAlpha: 0.5, shakeUntil: 0, shakeMag: 0, fadeUntil: 0, fadeStart: 0, fadeDur: 0 };
+const MUSIC_NOTES = [330, 392, 440, 392, 523, 440, 392, 294];
+
+// افکت‌های صوتی با WebAudio ساخته می‌شوند (بدون فایل خارجی)
+function ensureAudio() {
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return null;
+  if (!audioCtx) audioCtx = new AC();
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+  return audioCtx;
+}
+function playTone(freq, endFreq, duration, type, volume) {
+  const ac = ensureAudio();
+  if (!ac) return;
+  const now = ac.currentTime;
+  const osc = ac.createOscillator();
+  const gain = ac.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, now);
+  osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + duration);
+  gain.gain.setValueAtTime(volume, now);
+  gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+  osc.connect(gain); gain.connect(ac.destination);
+  osc.start(now); osc.stop(now + duration + 0.02);
+}
+function synthSfx(name) {
+  if (name === 'jump') playTone(420, 880, 0.14, 'square', 0.05);
+  else if (name === 'coin') playTone(990, 1480, 0.09, 'sine', 0.07);
+  else if (name === 'hurt') playTone(190, 80, 0.2, 'sawtooth', 0.06);
+  else if (name === 'stomp') playTone(520, 240, 0.11, 'triangle', 0.06);
+  else if (name === 'win') { playTone(660, 1320, 0.35, 'square', 0.05); playTone(880, 1760, 0.35, 'sine', 0.04); }
+  else if (name === 'over') playTone(300, 65, 0.5, 'sawtooth', 0.06);
+}
+function playSfx(name) {
+  if (muted) return;
+  const src = GAME_DATA.sounds && GAME_DATA.sounds[name];
+  if (src) {
+    // صدای واقعی Event صحنه (فاز ۱) از asset پروژه
+    const audio = new Audio(src);
+    audio.volume = 0.45;
+    const played = audio.play();
+    if (played && played.catch) played.catch(() => synthSfx(name));
+    return;
+  }
+  synthSfx(name);
+}
+function startMusic() {
+  if (musicTimer) return;
+  ensureAudio();
+  let step = 0;
+  musicTimer = setInterval(() => {
+    if (muted || paused || state.status !== 'playing') return;
+    const freq = MUSIC_NOTES[step % MUSIC_NOTES.length];
+    playTone(freq, freq, 0.16, 'triangle', 0.018);
+    step++;
+  }, 180);
+}
+function resetRunState() {
+  firedTriggers = {};
+  particles = [];
+  fx.flashUntil = 0; fx.shakeUntil = 0; fx.fadeUntil = 0;
+}
+function fireTrigger(t) {
+  ensureAudio();
+  if (t.type === 'sound' && t.src) {
+    if (muted) return;
+    const audio = new Audio(t.src);
+    audio.volume = 0.45;
+    const played = audio.play();
+    if (played && played.catch) played.catch(() => {});
+    return;
+  }
+  const dur = t.duration || 0.5;
+  const intensity = t.intensity == null ? 1 : t.intensity;
+  if (t.effectKind === 'flash') {
+    fx.flashStart = state.time;
+    fx.flashUntil = state.time + dur;
+    fx.flashColor = '#' + (t.color == null ? 0xffffff : t.color).toString(16).padStart(6, '0');
+    fx.flashAlpha = Math.min(0.9, 0.45 * intensity);
+  } else if (t.effectKind === 'shake') {
+    fx.shakeUntil = state.time + dur;
+    fx.shakeMag = 5 * intensity;
+  } else if (t.effectKind === 'fade') {
+    fx.fadeStart = state.time;
+    fx.fadeDur = dur;
+    fx.fadeUntil = state.time + dur;
+  } else if (t.effectKind === 'particles') {
+    const count = Math.max(6, Math.round(12 * intensity));
+    for (let i = 0; i < count; i++) {
+      const ang = (Math.PI * 2 * i) / count + Math.random() * 0.5;
+      const speed = 60 + Math.random() * 120;
+      particles.push({
+        x: state.player.x + 16,
+        y: state.player.y + 24,
+        vx: Math.cos(ang) * speed,
+        vy: Math.sin(ang) * speed - 60,
+        life: 0.6 + Math.random() * 0.4,
+        maxLife: 1,
+        color: '#' + (t.color == null ? 0xffd166 : t.color).toString(16).padStart(6, '0'),
+      });
+    }
+  }
+}
+function processTriggers() {
+  const triggers = GAME_DATA.triggers || [];
+  for (const t of triggers) {
+    if (firedTriggers[t.id]) continue;
+    if (state.time >= t.time) {
+      firedTriggers[t.id] = true;
+      fireTrigger(t);
+    }
+  }
+}
 
 // توابع فیزیک/منطق بازی از core/gameLogic تزریق می‌شوند تا تست‌پذیر بمانند.
 const overlaps = ${overlaps.toString()};
@@ -61,11 +204,41 @@ let state = createGameState(GAME_DATA.playerStart, GAME_DATA.coins || [], GAME_D
 window.addEventListener('keydown', e => {
   keys[e.code] = true;
   if (['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space'].includes(e.code)) e.preventDefault();
+  if (['Space','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Enter'].includes(e.code)) {
+    ensureAudio();
+    startMusic();
+  }
   if (e.code === 'Space' && !e.repeat) jumpPressed = true;
   if (e.code === 'Enter' && !e.repeat) restartPressed = true;
+  if ((e.code === 'KeyP' || e.code === 'Escape') && !e.repeat && state.status === 'playing') paused = !paused;
+  if (e.code === 'KeyM' && !e.repeat) {
+    muted = !muted;
+    if (!muted) startMusic();
+  }
 });
 window.addEventListener('keyup', e => keys[e.code] = false);
 window.addEventListener('blur', () => { for (const k of Object.keys(keys)) keys[k] = false; });
+
+// کنترل لمسی (روی موبایل/تبلت یا عرض کم نمایش داده می‌شود)
+document.querySelectorAll('[data-touch]').forEach(btn => {
+  const action = btn.getAttribute('data-touch');
+  const release = () => {
+    btn.classList.remove('active');
+    if (action !== 'jump') touchState[action] = false;
+  };
+  btn.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    ensureAudio();
+    startMusic();
+    btn.classList.add('active');
+    if (btn.setPointerCapture) btn.setPointerCapture(e.pointerId);
+    if (action === 'jump') jumpPressed = true;
+    else touchState[action] = true;
+  });
+  btn.addEventListener('pointerup', e => { e.preventDefault(); release(); });
+  btn.addEventListener('pointercancel', release);
+  btn.addEventListener('lostpointercapture', release);
+});
 
 function samplePose(clips, clipId, time) {
   const clip = clips[clipId];
@@ -124,23 +297,39 @@ function drawCharacter(char, x, y, dir, clipTime, clipId, scale) {
   }
 }
 function update() {
+  if (paused) {
+    jumpPressed = false;
+    restartPressed = false;
+    return;
+  }
   if (state.status !== 'playing') {
-    if (restartPressed) {
+    if (restartPressed || jumpPressed) {
       state = createGameState(GAME_DATA.playerStart, GAME_DATA.coins || [], GAME_DATA.enemies || []);
+      resetRunState();
     }
     jumpPressed = false;
     restartPressed = false;
     return;
   }
   const input = {
-    left: !!(keys['ArrowLeft'] || keys['KeyA']),
-    right: !!(keys['ArrowRight'] || keys['KeyD']),
-    run: !!(keys['ShiftLeft'] || keys['ShiftRight']),
+    left: !!(keys['ArrowLeft'] || keys['KeyA'] || touchState.left),
+    right: !!(keys['ArrowRight'] || keys['KeyD'] || touchState.right),
+    run: !!(keys['ShiftLeft'] || keys['ShiftRight'] || touchState.run),
     jumpPressed,
   };
   jumpPressed = false;
   restartPressed = false;
   state = updateGame(state, input, GAME_DATA.solids || [], GAME_TUNING, 1);
+  for (const name of state.sfx) playSfx(name);
+  state.sfx = [];
+  processTriggers();
+  for (const p of particles) {
+    p.life -= 1 / 60;
+    p.x += p.vx / 60;
+    p.y += p.vy / 60;
+    p.vy += 340 / 60;
+  }
+  particles = particles.filter(p => p.life > 0);
 }
 function drawEnemy(e) {
   const x = (e.x - CAM.x) * (LW/W), y = (e.y - CAM.y) * (LH/H);
@@ -171,6 +360,19 @@ function drawCoin(c) {
   ctx.beginPath(); ctx.arc(x - r * 0.25, y - r * 0.25, r * 0.3, 0, Math.PI * 2); ctx.fill();
 }
 function drawOverlay() {
+  if (state.status === 'playing' && paused) {
+    ctx.fillStyle = 'rgba(0,0,0,.45)';
+    ctx.fillRect(0, 0, LW, LH);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#fff';
+    ctx.font = 'bold 26px Tahoma, sans-serif';
+    ctx.fillText('⏸ توقف', LW/2, LH/2 - 6);
+    ctx.font = '14px Tahoma, sans-serif';
+    ctx.fillStyle = '#ffd166';
+    ctx.fillText('P یا Esc برای ادامه', LW/2, LH/2 + 26);
+    ctx.textAlign = 'start';
+    return;
+  }
   if (state.status === 'playing') return;
   ctx.fillStyle = 'rgba(0,0,0,.6)';
   ctx.fillRect(0, 0, LW, LH);
@@ -191,8 +393,20 @@ function updateHud() {
 }
 function render() {
   const p = state.player;
-  CAM.x = p.x - W/2;
-  if (GAME_DATA.tileMapHeight) CAM.y = p.y - H/2;
+  let camX = p.x - W/2;
+  const worldW = GAME_DATA.tileMapWidth;
+  if (worldW) camX = Math.min(Math.max(0, camX), Math.max(0, worldW - W));
+  CAM.x = camX;
+  if (GAME_DATA.tileMapHeight) {
+    let camY = p.y - H/2;
+    camY = Math.min(Math.max(0, camY), Math.max(0, GAME_DATA.tileMapHeight - H));
+    CAM.y = camY;
+  }
+  if (state.time < fx.shakeUntil) {
+    const left = fx.shakeUntil - state.time;
+    CAM.x += Math.sin(state.time * 90) * fx.shakeMag * Math.min(1, left * 4);
+    CAM.y += Math.cos(state.time * 73) * fx.shakeMag * 0.6 * Math.min(1, left * 4);
+  }
   const grd = ctx.createLinearGradient(0, 0, 0, LH);
   grd.addColorStop(0, '#87ceeb'); grd.addColorStop(1, '#b0e0e6');
   ctx.fillStyle = grd; ctx.fillRect(0, 0, LW, LH);
@@ -210,6 +424,28 @@ function render() {
   const char = GAME_DATA.characters[0];
   const blink = p.invuln > 0 && Math.floor(p.invuln / 5) % 2 === 0;
   if (char && !blink) drawCharacter(char, p.x - CAM.x, p.y - CAM.y, p.dir, p.clipTime, p.activeClip, p.scale);
+  for (const pt of particles) {
+    const px = (pt.x - CAM.x) * (LW/W), py = (pt.y - CAM.y) * (LH/H);
+    ctx.globalAlpha = Math.max(0, Math.min(1, pt.life / pt.maxLife));
+    ctx.fillStyle = pt.color;
+    ctx.fillRect(px - 2, py - 2, 4, 4);
+  }
+  ctx.globalAlpha = 1;
+  if (state.time < fx.flashUntil) {
+    const left = fx.flashUntil - fx.flashStart;
+    const alpha = fx.flashAlpha * Math.max(0, Math.min(1, (fx.flashUntil - state.time) / Math.max(0.01, left)));
+    ctx.fillStyle = fx.flashColor;
+    ctx.globalAlpha = alpha;
+    ctx.fillRect(0, 0, LW, LH);
+    ctx.globalAlpha = 1;
+  }
+  if (state.time < fx.fadeUntil) {
+    const progress = 1 - (fx.fadeUntil - state.time) / Math.max(0.01, fx.fadeDur);
+    ctx.fillStyle = '#000';
+    ctx.globalAlpha = Math.max(0, Math.min(0.85, progress * 0.85));
+    ctx.fillRect(0, 0, LW, LH);
+    ctx.globalAlpha = 1;
+  }
   drawOverlay();
   updateHud();
 }
@@ -230,7 +466,7 @@ window.__game = { get state() { return state; }, CAM, GAME_DATA };
 </html>`;
 }
 
-function buildGameData(project: Project, scene: Scene) {
+export function buildGameData(project: Project, scene: Scene) {
   const characters = project.characters
     .filter((c) => scene.objects.some((o) => o.type === 'character' && o.characterId === c.id))
     .map((c) => ({ id: c.id, name: c.name, bones: c.bones, rootBoneId: c.rootBoneId, clips: c.clips, activeClipId: c.activeClipId }));
@@ -240,10 +476,12 @@ function buildGameData(project: Project, scene: Scene) {
     : [];
   let playerStart: { x: number; y: number };
   let tileMapHeight: number | undefined;
+  let tileMapWidth: number | undefined;
   const first = solids[0];
   if (first && map) {
     playerStart = { x: first.x, y: first.y - 48 };
     tileMapHeight = map.rows * map.tileSize;
+    tileMapWidth = map.columns * map.tileSize;
   } else {
     solids.push({ x: 0, y: 280, w: 3000, h: 80, color: '#7cc47c' });
     for (let index = 0; index < 5; index++) {
@@ -251,7 +489,33 @@ function buildGameData(project: Project, scene: Scene) {
     }
     playerStart = { x: 100, y: 232 };
   }
-  const { coins, enemies } = buildGameEntities(solids);
+  const levelObjects = (scene.objects ?? []).filter((o) => o.type === 'level');
+  const explicitEntities = levelObjects.some((o) => o.type === 'level' && (o.kind === 'enemy' || o.kind === 'coin'));
+  let coins;
+  let enemies;
+  let spawnOverride: { x: number; y: number } | undefined;
+  if (explicitEntities || levelObjects.length > 0) {
+    const built = buildLevelEntities(
+      levelObjects.map((o) => (o.type === 'level' ? { kind: o.kind, x: o.x, y: o.y } : { kind: 'coin' as const, x: 0, y: 0 })),
+      solids
+    );
+    spawnOverride = built.spawn;
+    if (explicitEntities) {
+      coins = built.coins;
+      enemies = built.enemies;
+    } else {
+      const auto = buildGameEntities(solids);
+      coins = auto.coins;
+      enemies = auto.enemies;
+    }
+  } else {
+    const auto = buildGameEntities(solids);
+    coins = auto.coins;
+    enemies = auto.enemies;
+  }
+  if (spawnOverride) playerStart = spawnOverride;
+  const sounds = mapSoundEvents(scene.events ?? [], project.assets ?? {});
+  const triggers = buildGameTriggers(scene.events ?? [], project.assets ?? {});
   return {
     projectName: project.name,
     characters,
@@ -259,7 +523,10 @@ function buildGameData(project: Project, scene: Scene) {
     solids,
     coins,
     enemies,
+    sounds,
+    triggers,
     camera: scene.camera,
+    tileMapWidth,
     tileMapHeight,
   };
 }

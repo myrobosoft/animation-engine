@@ -28,7 +28,9 @@ export interface GameTuning {
   jumpBufferFrames: number;
   invulnFrames: number;
   hurtBounce: number;
+  stompBounce: number;
   coinScore: number;
+  stompScore: number;
   fallY: number;
 }
 
@@ -73,6 +75,8 @@ export interface GameEnemyTemplate {
   alive: boolean;
 }
 
+export type GameSfx = 'jump' | 'coin' | 'hurt' | 'stomp' | 'win' | 'over';
+
 export interface GameState {
   status: 'playing' | 'won' | 'over';
   score: number;
@@ -82,6 +86,76 @@ export interface GameState {
   spawn: { x: number; y: number };
   coins: GameCoin[];
   enemies: GameEnemyTemplate[];
+  /** افکت‌های صوتی که در این فریم باید پخش شوند (توسط HTML خروجی مصرف می‌شود). */
+  sfx: GameSfx[];
+}
+
+export interface GameLevelObjectInput {
+  kind: 'enemy' | 'coin' | 'spawn';
+  x: number;
+  y: number;
+}
+
+/**
+ * از آبجکت‌های سطح (دشمن/سکه/نقطهٔ شروع) که در ادیتور صحنه گذاشته شده‌اند
+ * موجودیت‌های بازی را می‌سازد. x,y دشمن پایین-وسط (روی زمین) و سکه مرکز آن است.
+ */
+export function buildLevelEntities(
+  objects: GameLevelObjectInput[],
+  solids: GameSolid[]
+): { coins: GameCoinTemplate[]; enemies: GameEnemyTemplate[]; spawn?: { x: number; y: number } } {
+  const coins: GameCoinTemplate[] = [];
+  const enemies: GameEnemyTemplate[] = [];
+  let spawn: { x: number; y: number } | undefined;
+
+  for (const obj of objects) {
+    if (obj.kind === 'spawn') {
+      // نقطهٔ شروع = بالا-چپ جعبهٔ بازیکن (32×48) که پایین آن روی y قرار می‌گیرد
+      spawn = { x: obj.x - 16, y: obj.y - 48 };
+    } else if (obj.kind === 'coin') {
+      coins.push({ x: obj.x, y: obj.y, r: 9 });
+    } else if (obj.kind === 'enemy') {
+      const w = 28;
+      const h = 28;
+      const x = obj.x - w / 2;
+      const y = obj.y - h;
+      // سکوی زیر دشمن را پیدا کن (کاشی‌های هم‌ردیف مجاور را یکی کن)
+      const below = solids.filter((s) => x + w > s.x && x < s.x + s.w && s.y >= obj.y - 4 && s.y <= obj.y + 96);
+      let minX = x - 48;
+      let maxX = x + 48;
+      if (below.length > 0) {
+        const topY = Math.min(...below.map((s) => s.y));
+        const row = solids
+          .filter((s) => Math.abs(s.y - topY) < 2)
+          .sort((a, b) => a.x - b.x);
+        const startIdx = row.findIndex((s) => x + w > s.x && x < s.x + s.w);
+        if (startIdx >= 0) {
+          let runStart = row[startIdx].x;
+          let runEnd = row[startIdx].x + row[startIdx].w;
+          for (let i = startIdx - 1; i >= 0 && row[i].x + row[i].w >= runStart - 1; i--) {
+            runStart = Math.min(runStart, row[i].x);
+          }
+          for (let i = startIdx + 1; i < row.length && row[i].x <= runEnd + 1; i++) {
+            runEnd = Math.max(runEnd, row[i].x + row[i].w);
+          }
+          minX = runStart;
+          maxX = Math.max(runStart, runEnd - w);
+        }
+      }
+      enemies.push({
+        x: Math.min(Math.max(x, minX), maxX),
+        y,
+        w,
+        h,
+        dx: 1.1,
+        minX,
+        maxX,
+        alive: true,
+      });
+    }
+  }
+
+  return { coins, enemies, spawn };
 }
 
 export const DEFAULT_GAME_TUNING: GameTuning = {
@@ -94,7 +168,9 @@ export const DEFAULT_GAME_TUNING: GameTuning = {
   jumpBufferFrames: 6,
   invulnFrames: 60,
   hurtBounce: -6,
+  stompBounce: -9,
   coinScore: 10,
+  stompScore: 25,
   fallY: 1200,
 };
 
@@ -163,6 +239,7 @@ export function createGameState(
     spawn: { x: spawn.x, y: spawn.y },
     coins: coins.map((c) => ({ ...c, collected: false })),
     enemies: enemies.map((e) => ({ ...e })),
+    sfx: [],
   };
 }
 
@@ -176,6 +253,7 @@ export function updateGame(
 ): GameState {
   if (state.status !== 'playing') return state;
   const p = state.player;
+  state.sfx = [];
 
   const speed = input.run ? tuning.runSpeed : tuning.walkSpeed;
   p.dx = 0;
@@ -197,6 +275,7 @@ export function updateGame(
     p.ground = false;
     p.jumpBuffer = 0;
     p.coyote = 0;
+    state.sfx.push('jump');
   }
 
   p.dy = Math.min(tuning.maxFallSpeed, p.dy + tuning.gravity * dt);
@@ -219,14 +298,26 @@ export function updateGame(
       e.x = e.maxX;
       e.dx = -Math.abs(e.dx);
     }
-    if (overlaps(p, e) && p.invuln <= 0) {
-      state.lives -= 1;
-      p.invuln = tuning.invulnFrames;
-      p.dy = tuning.hurtBounce;
-      p.ground = false;
-      if (state.lives <= 0) {
-        state.status = 'over';
-        return state;
+    if (overlaps(p, e)) {
+      const stomping = p.dy > 0 && p.y + p.h - e.y <= Math.min(e.h, Math.abs(p.dy) + 8);
+      if (stomping) {
+        e.alive = false;
+        p.dy = tuning.stompBounce;
+        p.ground = false;
+        p.invuln = Math.max(p.invuln, 12);
+        state.score += tuning.stompScore;
+        state.sfx.push('stomp');
+      } else if (p.invuln <= 0) {
+        state.lives -= 1;
+        p.invuln = tuning.invulnFrames;
+        p.dy = tuning.hurtBounce;
+        p.ground = false;
+        state.sfx.push('hurt');
+        if (state.lives <= 0) {
+          state.status = 'over';
+          state.sfx.push('over');
+          return state;
+        }
       }
     }
   }
@@ -236,18 +327,22 @@ export function updateGame(
     if (overlaps(p, { x: c.x - c.r, y: c.y - c.r, w: c.r * 2, h: c.r * 2 })) {
       c.collected = true;
       state.score += tuning.coinScore;
+      state.sfx.push('coin');
     }
   }
 
   if (state.coins.length > 0 && state.coins.every((c) => c.collected)) {
     state.status = 'won';
+    state.sfx.push('win');
     return state;
   }
 
   if (tuning.fallY > 0 && p.y > tuning.fallY) {
     state.lives -= 1;
+    state.sfx.push('hurt');
     if (state.lives <= 0) {
       state.status = 'over';
+      state.sfx.push('over');
       return state;
     }
     p.x = state.spawn.x;
@@ -258,6 +353,117 @@ export function updateGame(
   }
 
   return state;
+}
+
+const SOUND_ALIASES: Record<GameSfx, string[]> = {
+  jump: ['jump'],
+  coin: ['coin', 'pickup'],
+  hurt: ['hurt', 'hit', 'damage'],
+  stomp: ['stomp'],
+  win: ['win', 'victory'],
+  over: ['over', 'game over', 'lose'],
+};
+
+function mapSoundEventsInternal(
+  events: { id?: string; type: string; name: string; assetId?: string }[],
+  assets: Record<string, string>
+): { sounds: Partial<Record<GameSfx, string>>; usedEventIds: Set<string> } {
+  const sounds: Partial<Record<GameSfx, string>> = {};
+  const usedEventIds = new Set<string>();
+  for (const event of events) {
+    if (event.type !== 'sound' || !event.assetId) continue;
+    const src = assets[event.assetId];
+    if (!src) continue;
+    const haystack = `${event.name} ${event.assetId}`.toLowerCase().replace(/[_-]/g, ' ');
+    for (const action of Object.keys(SOUND_ALIASES) as GameSfx[]) {
+      if (sounds[action]) continue;
+      if (SOUND_ALIASES[action].some((alias) => haystack.includes(alias))) {
+        sounds[action] = src;
+        if (event.id) usedEventIds.add(event.id);
+        break;
+      }
+    }
+  }
+  return { sounds, usedEventIds };
+}
+
+/**
+ * Eventهای صوتی صحنه (فاز ۱) را بر اساس نام/شناسه به اکشن‌های بازی نگاشت می‌کند
+ * تا صدای واقعی asset پروژه (data URL) در خروجی HTML پخش شود.
+ */
+export function mapSoundEvents(
+  events: { id?: string; type: string; name: string; assetId?: string }[],
+  assets: Record<string, string>
+): Partial<Record<GameSfx, string>> {
+  return mapSoundEventsInternal(events, assets).sounds;
+}
+
+export interface GameTrigger {
+  id: string;
+  time: number;
+  type: 'sound' | 'effect';
+  name: string;
+  src?: string;
+  effectKind?: string;
+  duration: number;
+  intensity: number;
+  color: number;
+}
+
+/**
+ * Triggerهای زمانی صحنه (Eventهای دارای زمان) را برای بازی می‌سازد:
+ * افکت‌ها همیشه و صداهای دارای asset که به اکشن‌های گیم‌پلی نگاشت نشده‌اند.
+ * در بازی هر Trigger فقط یک بار هنگام رسیدن به زمانش اجرا می‌شود.
+ */
+export function buildGameTriggers(
+  events: {
+    id: string;
+    type: string;
+    name: string;
+    time: number;
+    assetId?: string;
+    effectKind?: string;
+    duration?: number;
+    intensity?: number;
+    color?: number;
+  }[],
+  assets: Record<string, string>
+): GameTrigger[] {
+  const { usedEventIds } = mapSoundEventsInternal(events, assets);
+  const triggers: GameTrigger[] = [];
+  for (const event of events) {
+    if (typeof event.time !== 'number' || event.time < 0) continue;
+    if (event.type === 'effect') {
+      triggers.push({
+        id: event.id,
+        time: event.time,
+        type: 'effect',
+        name: event.name,
+        effectKind: event.effectKind ?? 'flash',
+        duration: event.duration ?? 0.5,
+        intensity: event.intensity ?? 1,
+        color: event.color ?? 0xffffff,
+        src: undefined,
+      });
+    } else if (event.type === 'sound') {
+      if (!event.assetId || usedEventIds.has(event.id)) continue;
+      const src = assets[event.assetId];
+      if (!src) continue;
+      triggers.push({
+        id: event.id,
+        time: event.time,
+        type: 'sound',
+        name: event.name,
+        src,
+        effectKind: undefined,
+        duration: event.duration ?? 0,
+        intensity: event.intensity ?? 1,
+        color: event.color ?? 0xffffff,
+      });
+    }
+  }
+  triggers.sort((a, b) => a.time - b.time);
+  return triggers;
 }
 
 /** از سطوح بالای مانع‌ها سکه و دشمن‌های قابل‌بازی می‌سازد. */

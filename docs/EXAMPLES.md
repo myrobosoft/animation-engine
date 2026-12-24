@@ -136,3 +136,21 @@ console.log(scene.objects.map((o) => o.name));    // Sample Map, Hero, Friend, P
 console.log(scene.events.map((e) => e.type));     // sound + effects
 console.log(makeSampleTileMap().columns);         // 32
 ```
+
+## ۹. خروجی بازی HTML و نگاشت Eventهای صوتی
+
+```ts
+import { exportToGameHTML } from './src/core/gameExporter';
+import { mapSoundEvents } from './src/core/gameLogic';
+
+// نگاشت Eventهای صوتی صحنه به اکشن‌های بازی (jump/coin/hurt/stomp/win/over)
+const project = buildSampleProject();
+const sounds = mapSoundEvents(project.scenes[0].events, project.assets);
+console.log(Object.keys(sounds)); // ['jump']
+
+// خروجی فایل HTML خودکفا (در مرورگر دانلود کنید)
+const html = exportToGameHTML(project);
+const blob = new Blob([html], { type: 'text/html' });
+const url = URL.createObjectURL(blob);
+window.open(url);
+```
