@@ -73,6 +73,15 @@ export interface AnimationLayer {
   rootBoneId?: string;
 }
 
+export interface CharacterPalette {
+  /** رنگ استخوان‌ها (#RRGGBB) */
+  bone: string;
+  /** رنگ مفصل‌ها (#RRGGBB) */
+  joint: string;
+  /** رنگ حاشیه (#RRGGBB) */
+  outline?: string;
+}
+
 export interface Character {
   id: string;
   name: string;
@@ -82,6 +91,8 @@ export interface Character {
   activeClipId: string;
   animationLayers?: AnimationLayer[];
   ikChains: IKChain[];
+  /** پالت رنگ مخصوص این کاراکتر */
+  palette?: CharacterPalette;
 }
 
 export type SceneEventType = 'sound' | 'effect';
@@ -209,5 +220,7 @@ export interface Project {
   pixelHeroPalette?: PixelHeroPalette;
   /** سبک موسیقی پس‌زمینهٔ خروجی بازی (musicPresets.ts) */
   gameMusicStyle?: string;
+  /** افکت Post-processing خروجی بازی (postFxPresets.ts) */
+  gamePostFx?: string;
   exportSettings?: ExportSettings;
 }

@@ -1,6 +1,7 @@
 import * as PIXI from 'pixi.js';
 import type { WorldBone } from '../core/skeleton';
-import type { Bone } from '../core/types';
+import type { Bone, CharacterPalette } from '../core/types';
+import { normalizeCharacterPalette, parseHexColor } from '../core/characterPalette';
 
 interface SpriteEntry {
   sprite: PIXI.Sprite;
@@ -32,12 +33,13 @@ export class SkeletonRenderer {
     worldBones: Record<string, WorldBone>,
     origin: { x: number; y: number },
     hoveredBoneId: string | null,
-    showSkeleton = true
+    showSkeleton = true,
+    palette?: CharacterPalette
   ): Promise<void> {
     const version = this.spriteCacheVersion;
     await this.syncSprites(bones, worldBones, origin);
     if (version !== this.spriteCacheVersion) return;
-    this.renderSkeleton(worldBones, origin, hoveredBoneId, showSkeleton);
+    this.renderSkeleton(worldBones, origin, hoveredBoneId, showSkeleton, palette);
   }
 
   /** ✨ رندر onion skin: یک سری اسکلت با alpha کم */
@@ -114,18 +116,22 @@ export class SkeletonRenderer {
     worldBones: Record<string, WorldBone>,
     origin: { x: number; y: number },
     hoveredBoneId: string | null,
-    show: boolean
+    show: boolean,
+    palette?: CharacterPalette
   ): void {
     this.gfx.clear();
     this.joints.clear();
     if (!show) return;
+    const colors = normalizeCharacterPalette(palette);
+    const boneColor = parseHexColor(colors.bone, 0x4a9eff);
+    const jointColor = parseHexColor(colors.joint, 0xffcc00);
 
     for (const b of Object.values(worldBones)) {
       if (b.length === 0) continue;
       const isHovered = b.id === hoveredBoneId;
       this.gfx.setStrokeStyle({
         width: isHovered ? 8 : 6,
-        color: isHovered ? 0xffcc00 : 0x4a9eff,
+        color: isHovered ? 0xffcc00 : boneColor,
         alpha: 0.85,
       });
       this.gfx.moveTo(origin.x + b.start.x, origin.y + b.start.y);
@@ -135,7 +141,7 @@ export class SkeletonRenderer {
     for (const b of Object.values(worldBones)) {
       if (b.length === 0) continue;
       this.joints.circle(origin.x + b.start.x, origin.y + b.start.y, 6);
-      this.joints.fill({ color: 0xffcc00, alpha: 0.9 });
+      this.joints.fill({ color: jointColor, alpha: 0.9 });
       this.joints.circle(origin.x + b.start.x, origin.y + b.start.y, 6);
       this.joints.stroke({ width: 2, color: 0x111111 });
     }

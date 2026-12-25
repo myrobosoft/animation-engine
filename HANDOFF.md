@@ -155,6 +155,32 @@
 - `src/ui/musicUI.ts` + `main.ts`: بخش «🎵 موسیقی بازی» در پنل صحنه با select سبک و توضیح، ذخیره در پروژه با snapshot/undo.
 - `src/core/musicPresets.test.ts`: ۳ تست (اعتبار سبک‌ها، ساخت ترک مستقل/fallback، تزریق در `buildGameData` و HTML خروجی) → مجموع ۱۰۶ تست / ۲۵ فایل. `gameLogic.test.ts` به `GAME_DATA.music` به‌روز شد. build/lint پاس و اسکریپت خروجی با `node --check` معتبر است. UI در مرورگر دستی تست نشده.
 
+### پالت رنگ هر کاراکتر (کامیت‌نشده)
+- `src/core/characterPalette.ts`: `DEFAULT_CHARACTER_PALETTE`، ۷ preset (`classic, fire, nature, ice, shadow, gold, rose`)، `normalizeCharacterPalette` (اعتبار hex + fallback)، `parseHexColor` (برای PixiJS) و `getCharacterPalettePreset`.
+- `src/core/types.ts`: `CharacterPalette { bone, joint, outline? }` + `Character.palette?`.
+- `src/render/skeletonRenderer.ts`: متد `render` پالت اختیاری می‌گیرد و رنگ استخوان/مفصل را از آن می‌گیرد؛ `src/main.ts` پالت کاراکتر فعال را پاس می‌دهد و در `drawSceneCharactersAtTime` هم رنگ حاشیه/استخوان/مفصل هر آبجکت از `char.palette` می‌آید.
+- `src/core/gameExporter.ts`: `buildGameData` فیلد `palette` کاراکتر را شامل می‌شود و `drawCharacter` در HTML از `char.palette` استفاده می‌کند.
+- `src/ui/characterColorUI.ts` + `main.ts`: بخش «🎨 پالت رنگ کاراکتر» در پنل کاراکتر: سه color input (استخوان/مفصل/حاشیه)، select پالت‌های آماده، دکمهٔ ریست؛ با snapshot/undo و refresh در `buildEngineFromStore`.
+- `src/core/characterPalette.test.ts`: ۳ تست (پالت‌های آماده، normalize/parseHexColor، تزریق در `buildGameData` و HTML خروجی) → مجموع ۱۰۹ تست / ۲۶ فایل. build/lint پاس و اسکریپت خروجی با `node --check` معتبر است. UI در مرورگر دستی تست نشده.
+
+### باندل بازی (کامیت‌نشده)
+- `src/core/gameBundle.ts`: `buildGameBundleFiles(project)` → `{ files, manifest }` شامل `game.html` (خروجی مستقل بازی)، `project.json` (سریال‌شده)، `manifest.json` (نام پروژه/صحنه، فایل‌ها، آمار characters/solids/coins/enemies/sounds/triggers، سبک موسیقی، حجم HTML) و `README.txt`؛ `exportGameBundleZip(project)` → ZIP. برای صحنهٔ بدون آبجکت یا بدون صحنه خطا می‌دهد.
+- `src/ui/gameBundleUI.ts` + `main.ts`: دکمهٔ «📦 باندل بازی» کنار «🎮 خروجی بازی» برای دانلود `<name>-bundle.zip`.
+- `src/core/gameBundle.test.ts`: ۳ تست (محتوای فایل‌ها و manifest و سبک موسیقی، اعتبار ZIP و خطای بدون صحنه، fallback موسیقی) → مجموع ۱۱۲ تست / ۲۷ فایل. ZIP نمونه با `python3 -m zipfile -t` معتبر است؛ build/lint پاس. UI در مرورگر دستی تست نشده.
+- `roadmap.md`: «Bundle (برای بازی)» و «API docs» تیک خوردند.
+
+### Post-processing خروجی بازی (کامیت‌نشده)
+- `src/core/postFxPresets.ts`: ۷ گزینه (`none, bloom, vignette, crt, grain, cinematic, retro`) با فلگ‌های `bloom/vignette/scanlines/grain`؛ `getPostFxPreset(id?)` و `buildPostFxConfig(id?)`.
+- `src/core/types.ts`: `Project.gamePostFx?: string`.
+- `src/core/gameExporter.ts`: `buildGameData` فیلد `postFx` را شامل می‌شود؛ اسکریپت خروجی `offCanvas` + `applyPostFx()` دارد (بلوم با blur/lighter روی بوم کمکی، وینیت با radial gradient، خطوط اسکن، دانهٔ فیلم) و قبل از `drawOverlay()` صدا زده می‌شود.
+- `src/ui/postFxUI.ts` + `main.ts`: بخش «✨ Post-processing بازی» در پنل صحنه با select و توضیح (snapshot/undo).
+- `src/core/postFxPresets.test.ts`: ۲ تست (اعتبار presetها، تزریق در `buildGameData` و HTML و وجود `applyPostFx`) → مجموع ۱۱۴ تست / ۲۸ فایل. build/lint پاس و اسکریپت خروجی با `node --check` معتبر است. UI در مرورگر دستی تست نشده.
+
+### کتابخانهٔ ۵۰ انیمیشن آماده (کامیت‌نشده)
+- `src/core/animationLibrary.ts`: `EXTRA_CLIP_SPECS` (۵۰ spec در ۵ دسته: حرکت، پرش/پرواز، مبارزه، رقص/احساسات، مهارت‌ها)، `buildClipFromSpec(character, spec)` (۵ کی‌فریم با easing، همهٔ استخوان‌ها pose می‌شوند)، `buildExtraClips(character, includeExisting?)` (بدون تکرار شناسه‌های موجود)؛ نقش استخوان‌ها (armL/armR/legL/legR/spine/head/wingL/...) با fallback بین نام‌های رایج.
+- `src/ui/animationLibraryUI.ts` + `main.ts`: بخش «🎬 کتابخانهٔ انیمیشن» در پنل کاراکتر؛ select ۵۰ کلیپ + دکمهٔ افزودن به کاراکتر فعال با snapshot/undo و `buildEngineFromStore`.
+- `src/core/animationLibrary.test.ts`: ۴ تست (۵۰+ spec یکتا و سازگار با کلیپ‌های پایه، کی‌فریم‌های معتبر با زمان صعودی و pose کامل، حرکت متمایز و merge/عدم تکرار، سازگاری با کاراکترهای پروژهٔ نمونه) → مجموع ۱۱۸ تست / ۲۹ فایل. build/lint پاس. UI در مرورگر دستی تست نشده.
+
 ## قدم بعدی (به ترتیب)
 
 ۱. **بررسی دستی در مرورگر** (روی این ماشین مرورگر نیست): `npm run dev` → بارگذاری نمونه، حالت صحنه (اسپرایت Pixel Hero + خطوط اسکلت)، Dope sheet، undo/redo، ذخیره/بارگذاری، خروجی MP4/GIF، خروجی بازی HTML (حرکت/پرش/stomp/سکه/دشمن/موسیقی/صدا/توقف/کنترل لمسی/برد و باخت)، دکمهٔ Spine JSON و بازکردن فایل‌ها.

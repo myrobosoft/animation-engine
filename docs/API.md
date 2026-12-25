@@ -230,6 +230,29 @@ exportProjectToSpineJSON(project, characterId?): string // کاراکتر مشخ
 خروجی شامل `bones` (سلسله‌مراتب با مختصات/زاویهٔ درجه)، `slots` و `skins` برای استخوان‌های دارای اسپرایت، و `animations` با کلیدهای `rotate`/`translate` و منحنی‌های easing (cubic-bezier برای bezier/easeIn/easeOut/easeInOut) است. دکمهٔ «🦴 Spine JSON» در نوار بالا کاراکتر فعال را دانلود می‌کند.
 
 ```ts
+// core/animationLibrary.ts — کتابخانهٔ انیمیشن (۵۰ کلیپ اضافه)
+EXTRA_CLIP_SPECS: ClipSpec[] // idle_breathe, walk_slow, run_sprint, punch, kick, dance, swim, climb, ... (۵۰ مورد)
+buildClipFromSpec(character, spec): AnimationClip
+buildExtraClips(character, includeExisting?): Record<string, AnimationClip>
+
+// core/postFxPresets.ts — Post-processing خروجی بازی
+POST_FX_PRESETS: { id, name, label, description, bloom, vignette, scanlines, grain }[] // ۷ گزینه
+DEFAULT_POST_FX_ID: 'none'
+getPostFxPreset(id?): PostFxPreset
+buildPostFxConfig(id?): PostFxConfig
+// Project.gamePostFx?: string
+
+// core/gameBundle.ts — باندل قابل‌توزیع بازی
+buildGameBundleFiles(project): { files: ZipFile[], manifest: GameBundleManifest }
+exportGameBundleZip(project): Uint8Array // ZIP شامل game.html + project.json + manifest.json + README.txt
+
+// core/characterPalette.ts — پالت رنگ هر کاراکتر
+DEFAULT_CHARACTER_PALETTE: { bone, joint, outline }
+CHARACTER_PALETTE_PRESETS: { id, name, label, palette }[] // ۷ پالت
+normalizeCharacterPalette(palette?): { bone, joint, outline }
+parseHexColor(hex, fallback?): number
+// Character.palette?: CharacterPalette
+
 // core/musicPresets.ts — سبک‌های موسیقی بازی
 MUSIC_STYLES: { id, name, label, description, wave, stepMs, volume, notes }[] // ۷ سبک
 DEFAULT_MUSIC_STYLE_ID: 'chiptune'
@@ -310,4 +333,4 @@ DEFAULT_GAME_TUNING: GameTuning
 ```bash
 npm test
 ```
-۲۵ فایل تست / ۱۰۶ تست برای: `skeleton`, `animation`, `engine`, `ik`, `timeline`, `serialization`, `history`, `tileMap`, `videoSettings`, `pixelSprites`, `sampleScene`, `eventRuntime`, `gifExporter`, `gameLogic`, `spineExporter`, `assets`, `godotExporter`, `unityExporter`, `zip`, `share`, `soundLibrary`, `characterLibrary`, `mapLibrary`, `particlePresets`, `musicPresets`.
+۲۹ فایل تست / ۱۱۸ تست برای: `skeleton`, `animation`, `engine`, `ik`, `timeline`, `serialization`, `history`, `tileMap`, `videoSettings`, `pixelSprites`, `sampleScene`, `eventRuntime`, `gifExporter`, `gameLogic`, `spineExporter`, `assets`, `godotExporter`, `unityExporter`, `zip`, `share`, `soundLibrary`, `characterLibrary`, `characterPalette`, `animationLibrary`, `mapLibrary`, `particlePresets`, `musicPresets`, `gameBundle`, `postFxPresets`.

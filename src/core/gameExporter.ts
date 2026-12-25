@@ -1,6 +1,7 @@
 import type { Project, Scene } from './types';
 import { getTileRects } from './tileMap';
 import { buildMusicTrack } from './musicPresets';
+import { buildPostFxConfig } from './postFxPresets';
 import {
   DEFAULT_GAME_TUNING,
   buildGameEntities,
@@ -82,6 +83,39 @@ let firedTriggers = {};
 let particles = [];
 const fx = { flashUntil: 0, flashStart: 0, flashColor: '#ffffff', flashAlpha: 0.5, shakeUntil: 0, shakeMag: 0, fadeUntil: 0, fadeStart: 0, fadeDur: 0 };
 const MUSIC = GAME_DATA.music || { notes: [330, 392, 440, 392, 523, 440, 392, 294], stepMs: 180, wave: 'triangle', volume: 0.018 };
+const offCanvas = document.createElement('canvas');
+offCanvas.width = LW; offCanvas.height = LH;
+const offCtx = offCanvas.getContext('2d');
+function applyPostFx() {
+  const fx = GAME_DATA.postFx || {};
+  if (fx.bloom) {
+    offCtx.clearRect(0, 0, LW, LH);
+    offCtx.drawImage(cv, 0, 0);
+    ctx.save();
+    ctx.globalAlpha = 0.38;
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.filter = 'blur(5px)';
+    ctx.drawImage(offCanvas, 0, 0);
+    ctx.restore();
+  }
+  if (fx.vignette) {
+    const g = ctx.createRadialGradient(LW / 2, LH / 2, LH * 0.28, LW / 2, LH / 2, LW * 0.62);
+    g.addColorStop(0, 'rgba(0,0,0,0)');
+    g.addColorStop(1, 'rgba(0,0,0,0.55)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, LW, LH);
+  }
+  if (fx.scanlines) {
+    ctx.fillStyle = 'rgba(0,0,0,0.14)';
+    for (let y = 0; y < LH; y += 3) ctx.fillRect(0, y, LW, 1);
+  }
+  if (fx.grain) {
+    ctx.fillStyle = 'rgba(255,255,255,0.05)';
+    for (let i = 0; i < 90; i++) {
+      ctx.fillRect(Math.random() * LW, Math.random() * LH, 1.5, 1.5);
+    }
+  }
+}
 
 // افکت‌های صوتی با WebAudio ساخته می‌شوند (بدون فایل خارجی)
 function ensureAudio() {
@@ -288,6 +322,8 @@ function samplePose(clips, clipId, time) {
   return kfs[kfs.length-1].poses;
 }
 function drawCharacter(char, x, y, dir, clipTime, clipId, scale) {
+  const boneColor = (char.palette && char.palette.bone) || '#4a9eff';
+  const jointColor = (char.palette && char.palette.joint) || '#ffcc00';
   const pose = samplePose(char.clips, clipId, clipTime);
   const world = {};
   const visit = (boneId, parentAngle, parentEnd) => {
@@ -312,9 +348,9 @@ function drawCharacter(char, x, y, dir, clipTime, clipId, scale) {
     const y1 = (y + b.start.y * scale) * (LH/H);
     const x2 = (x + b.end.x * scale * dir) * (LW/W);
     const y2 = (y + b.end.y * scale) * (LH/H);
-    ctx.strokeStyle = '#4a9eff'; ctx.lineWidth = 6; ctx.lineCap = 'round';
+    ctx.strokeStyle = boneColor; ctx.lineWidth = 6; ctx.lineCap = 'round';
     ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
-    ctx.fillStyle = '#ffcc00'; ctx.beginPath(); ctx.arc(x1, y1, 4, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = jointColor; ctx.beginPath(); ctx.arc(x1, y1, 4, 0, Math.PI * 2); ctx.fill();
   }
 }
 function update() {
@@ -468,6 +504,7 @@ function render() {
     ctx.fillRect(0, 0, LW, LH);
     ctx.globalAlpha = 1;
   }
+  applyPostFx();
   drawOverlay();
   updateHud();
 }
@@ -491,7 +528,7 @@ window.__game = { get state() { return state; }, CAM, GAME_DATA };
 export function buildGameData(project: Project, scene: Scene) {
   const characters = project.characters
     .filter((c) => scene.objects.some((o) => o.type === 'character' && o.characterId === c.id))
-    .map((c) => ({ id: c.id, name: c.name, bones: c.bones, rootBoneId: c.rootBoneId, clips: c.clips, activeClipId: c.activeClipId }));
+    .map((c) => ({ id: c.id, name: c.name, bones: c.bones, rootBoneId: c.rootBoneId, clips: c.clips, activeClipId: c.activeClipId, palette: c.palette }));
   const map = scene.tileMap;
   const solids = map
     ? getTileRects(map, 'collision').map(({ x, y, size }) => ({ x, y, w: size, h: size, color: '#8b6f47' }))
@@ -548,6 +585,7 @@ export function buildGameData(project: Project, scene: Scene) {
     sounds,
     triggers,
     music: buildMusicTrack(project.gameMusicStyle),
+    postFx: buildPostFxConfig(project.gamePostFx),
     camera: scene.camera,
     tileMapWidth,
     tileMapHeight,

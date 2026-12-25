@@ -20,6 +20,9 @@ import { computeWorldBones, pickBoneBySegment } from './core/skeleton';
 import { setupAnimationLayersUI } from './ui/animationLayersUI';
 import { setupDopeSheetUI } from './ui/dopeSheetUI';
 import { setupCharacterPaletteUI } from './ui/characterPaletteUI';
+import { setupCharacterColorUI } from './ui/characterColorUI';
+import { setupAnimationLibraryUI } from './ui/animationLibraryUI';
+import { parseHexColor } from './core/characterPalette';
 import { setupHistoryUI } from './ui/historyUI';
 import { setupSceneUI } from './ui/sceneUI';
 import { setupTileMapUI } from './ui/tileMapUI';
@@ -27,10 +30,12 @@ import { setupSceneDrag } from './ui/sceneDrag';
 import { setupCameraUI } from './ui/cameraUI';
 import { setupExportUI } from './ui/exportUI';
 import { setupGameExportUI } from './ui/gameExportUI';
+import { setupGameBundleUI } from './ui/gameBundleUI';
 import { setupSpineExportUI } from './ui/spineExportUI';
 import { setupGodotExportUI } from './ui/godotExportUI';
 import { setupUnityExportUI } from './ui/unityExportUI';
 import { setupMusicUI } from './ui/musicUI';
+import { setupPostFxUI } from './ui/postFxUI';
 import { setupIKUI, getIKTargets, clearIKTargets } from './ui/ikUI';
 import { setupCurveEditor } from './ui/curveEditor';
 import { applyPoseTemplate } from './core/poseLibrary';
@@ -123,6 +128,7 @@ let sceneFrameBusy = false;
 let ikUI: ReturnType<typeof setupIKUI> | null = null;
 let curveEditor: ReturnType<typeof setupCurveEditor> | null = null;
 let refreshCharacterPalette: (() => void) | undefined = undefined;
+let refreshCharacterColor: (() => void) | undefined = undefined;
 let refreshAnimationLayers: (() => void) | undefined = undefined;
 let dopeSheetRef: (() => void) | null = null;
 
@@ -149,6 +155,7 @@ function buildEngineFromStore() {
   refreshKeyframeDots();
   (window as any).__refreshClipSelector?.();
   refreshCharacterPalette?.();
+  refreshCharacterColor?.();
   refreshAnimationLayers?.();
   (window as any).__refreshAssetBrowser?.();
 }
@@ -284,7 +291,11 @@ function drawSceneCharactersAtTime(scene: Scene, time: number): void {
   const g = sceneRenderer.getCharGfx();
   g.clear();
   const renders = buildSceneCharacterRenders(store.project, scene, time);
-  for (const { transform: t, world } of renders) {
+  for (const { transform: t, world, char } of renders) {
+    const palette = char.palette;
+    const outlineColor = palette ? parseHexColor(palette.outline, 0x0b1f12) : 0x0b1f12;
+    const boneColor = palette ? parseHexColor(palette.bone, 0x9affb0) : 0x9affb0;
+    const jointColor = palette ? parseHexColor(palette.joint, 0xffcc00) : 0xffcc00;
     for (const b of Object.values(world)) {
       if (b.length === 0) continue;
       const x1 = t.x + b.start.x * t.scale * (t.flipX ? -1 : 1);
@@ -292,17 +303,17 @@ function drawSceneCharactersAtTime(scene: Scene, time: number): void {
       const x2 = t.x + b.end.x * t.scale * (t.flipX ? -1 : 1);
       const y2 = t.y + b.end.y * t.scale;
       // حاشیهٔ تیره برای خوانایی روی اسپرایت‌های رنگی
-      g.setStrokeStyle({ width: 10, color: 0x0b1f12, alpha: 0.75 });
+      g.setStrokeStyle({ width: 10, color: outlineColor, alpha: 0.75 });
       g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke();
-      g.setStrokeStyle({ width: 5, color: 0x9affb0, alpha: 1 });
+      g.setStrokeStyle({ width: 5, color: boneColor, alpha: 1 });
       g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke();
     }
     for (const b of Object.values(world)) {
       if (b.length === 0) continue;
       const x = t.x + b.start.x * t.scale * (t.flipX ? -1 : 1);
       const y = t.y + b.start.y * t.scale;
-      g.circle(x, y, 6); g.fill({ color: 0xffcc00 });
-      g.circle(x, y, 6); g.stroke({ width: 2, color: 0x111111 });
+      g.circle(x, y, 6); g.fill({ color: jointColor });
+      g.circle(x, y, 6); g.stroke({ width: 2, color: outlineColor });
     }
   }
 }
@@ -371,7 +382,7 @@ app.ticker.add(() => {
     charWorld.y = app.screen.height / 2 + 120;
 
     charRenderer
-      .render(engine.character.bones, finalWorld, { x: 0, y: 0 }, hovered, showSkeleton || spriteDropHover !== null)
+      .render(engine.character.bones, finalWorld, { x: 0, y: 0 }, hovered, showSkeleton || spriteDropHover !== null, engine.character.palette)
       .catch((e) => console.error('[render char]', e));
 
     updateTimelineUI();
@@ -731,6 +742,13 @@ refreshCharacterPalette = setupCharacterPaletteUI(
   },
   () => charRenderer.clearSpriteCache()
 );
+refreshCharacterColor = setupCharacterColorUI(
+  () => store,
+  () => {
+    charRenderer.clearSpriteCache();
+    sceneRenderer.clear();
+  }
+);
 refreshAnimationLayers = setupAnimationLayersUI(() => store, () => engine.character);
 setupAssetBrowserUI(
   () => store,
@@ -741,6 +759,14 @@ setupAssetBrowserUI(
   }
 );
 setupCharacterLibraryUI(
+  () => store,
+  () => {
+    buildEngineFromStore();
+    refreshKeyframeDots();
+  }
+);
+
+setupAnimationLibraryUI(
   () => store,
   () => {
     buildEngineFromStore();
@@ -824,10 +850,12 @@ setupExportUI({
 });
 
 setupGameExportUI(() => store);
+setupGameBundleUI(() => store);
 setupSpineExportUI(() => store);
 setupGodotExportUI(() => store);
 setupUnityExportUI(() => store);
 setupMusicUI(() => store);
+setupPostFxUI(() => store);
 
 ikUI = setupIKUI(() => store, () => engine);
 curveEditor = setupCurveEditor(() => store);

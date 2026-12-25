@@ -280,8 +280,8 @@
 
 #### کاراکترها
 - [x] **۱۰+ کاراکتر آماده** (۱۶ کاراکتر در `characterLibrary.ts`: Stickman، Full Human، Robot، Bird، Pixel Hero، Chibi، Knight، Mage، Ninja، Zombie، Goblin، Giant، Slime، Ghost، Dino، Alien، Snowman — قابل افزودن از پنل)
-- [x] **انیمیشن‌های آماده** (۸ کلیپ `idle, walk, run, jump, wave, attack, fall, fly` در `sampleAnimations.ts` که به هر کاراکتر کتابخانه هم داده می‌شوند)
-- [ ] **پالت رنگ** برای هر کاراکتر
+- [x] **انیمیشن‌های آماده** (۸ کلیپ پایه `idle, walk, run, jump, wave, attack, fall, fly` در `sampleAnimations.ts` + ۵۰ کلیپ اضافه در `animationLibrary.ts` از جمله walk_slow, walk_fast, run_sprint, punch, kick, block, dodge, hurt, die, victory, dance, swim, climb, cast_spell, sleep, meditate؛ قابل افزودن از پنل کاراکتر با «🎬 کتابخانهٔ انیمیشن»)
+- [x] **پالت رنگ** برای هر کاراکتر (پالت استخوان/مفصل/حاشیه مخصوص هر کاراکتر + ۷ پالت آماده؛ اعمال در ادیتور، صحنه و خروجی بازی)
 
 #### نقشه‌ها
 - [x] **۲۰+ نقشه‌ی آماده** (۲۴ نقشه در `mapLibrary.ts`: دشت، جنگل، بیابان، برفی، ساحل، غار، آتشفشان، قلعه، شهر، فضا، زیرآب، استوایی، باتلاق، قبرستان، شیرینی، یخچال، کارخانه، کوهستان، آسمان، مزرعه، معدن، ویرانه، سایبرپانک، پاییز — با زمین، سکو و برخورد)
@@ -294,7 +294,7 @@
 
 #### افکت‌ها
 - [x] **Particle effects** (۱۰ افکت آماده در `particlePresets.ts`: Explosion، Smoke، Sparkle، Dust، Fire، Confetti، Heal، Magic، Splash، Leaves با سبک‌های burst/rise/fall/sparkle — در ادیتور و خروجی بازی)
-- [ ] **Post-processing** (bloom, ...)
+- [x] **Post-processing** (۷ گزینه در `postFxPresets.ts`: Bloom، Vignette، CRT، Film Grain، Cinematic، Retro — اعمال در خروجی HTML بازی و انتخاب در پنل صحنه)
 
 ### هفته ۳-۴: همکاری و ذخیره‌سازی
 
@@ -308,14 +308,14 @@
 
 #### Export/Import پیشرفته
 - [x] **Zip** (با همه‌ی assetها — `project.json` + `assets/*` + `manifest.json` + README)
-- [ ] **Bundle** (برای بازی)
+- [x] **Bundle** (برای بازی — دکمهٔ «📦 باندل بازی»: ZIP شامل `game.html`، `project.json`، `manifest.json` و `README.txt`)
 
 ### هفته ۵-۶: مستندات و جامعه
 
 #### مستندات
 - [ ] **README حرفه‌ای** (با اسکرین‌شات، ویدیو)
 - [ ] **آموزش‌ها** (ویدیو + متن)
-- [ ] **API docs** (برای توسعه‌دهندگان)
+- [x] **API docs** (برای توسعه‌دهندگان — `docs/API.md`)
 - [x] **FAQ** (`docs/FAQ.md`)
 
 #### جامعه
