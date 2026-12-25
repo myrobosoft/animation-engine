@@ -199,6 +199,11 @@
 - `src/ui/lightingUI.ts` + `main.ts`: بخش «💡 نورپردازی بازی» در پنل صحنه با select و توضیح (snapshot/undo).
 - `src/core/lightingPresets.test.ts`: ۳ تست (اعتبار presetها و پوشش fog/flatShading، hexToRgb و config با fallback، تزریق در game data/HTML و ترتیب applyLighting قبل از applyPostFx) → مجموع ۱۳۳ تست / ۳۲ فایل. build/lint پاس و اسکریپت خروجی با `node --check` معتبر است. UI در مرورگر دستی تست نشده.
 
+### QR Code برای اشتراک‌گذاری (کامیت‌نشده)
+- `src/core/qr.ts`: رمزگذار کامل QR بدون وابستگی: حالت byte، نسخهٔ خودکار ۱-۴۰ (`forceVersion` اختیاری)، سطوح `L/M/Q/H`، جدول بلوک‌های RS (از استاندارد ISO/IEC 18004)، میدان گالوا GF(256)، محاسبهٔ Reed-Solomon، الگوهای finder/alignment/timing/version/format (BCH)، ماسک ۰-۷ با انتخاب کمترین جریمه (`lostPoint`)، `getQrDataCapacity`، `encodeQr`، `qrToSvg` و `QrCapacityError`.
+- `src/ui/qrModal.ts` + `storageUI.ts`: دکمهٔ «📱 QR» کنار «🔗 لینک»؛ مودال با canvas، نمایش نسخه/ابعاد، دانلود PNG و SVG، بستن با Esc/کلیک؛ خطای ظرفیت برای لینک‌های بزرگ‌تر از ۲۹۵۳ بایت با راهنمای استفاده از لینک/Zip.
+- `src/core/qr.test.ts`: ۵ تست (ظرفیت‌های معلوم نسخهٔ ۱ و ۴۰ و ۱۰، ماتریس دقیق HELLO-L نسخهٔ ۱ که با کتابخانهٔ مرجع ASCII یکسان است، انتخاب نسخه/forceVersion/خطاها، UTF-8 فارسی/ایموجی و محدودیت ۲۹۵۳ بایت، خروجی SVG) → مجموع ۱۳۸ تست / ۳۳ فایل. کدگذاری ASCII با کتابخانهٔ `qrcode-terminal` سیستم مقایسه و ۸ مورد ASCII یکسان بود؛ دیکودر تصویری در دسترس نبود (QUIRC لینک نشده). build/lint پاس. UI مرورگر دستی تست نشده.
+
 ## قدم بعدی (به ترتیب)
 
 ۱. **بررسی دستی در مرورگر** (روی این ماشین مرورگر نیست): `npm run dev` → بارگذاری نمونه، حالت صحنه (اسپرایت Pixel Hero + خطوط اسکلت)، Dope sheet، undo/redo، ذخیره/بارگذاری، خروجی MP4/GIF، خروجی بازی HTML (حرکت/پرش/stomp/سکه/دشمن/موسیقی/صدا/توقف/کنترل لمسی/برد و باخت)، دکمهٔ Spine JSON و بازکردن فایل‌ها.

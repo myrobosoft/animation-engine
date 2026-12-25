@@ -230,6 +230,13 @@ exportProjectToSpineJSON(project, characterId?): string // کاراکتر مشخ
 خروجی شامل `bones` (سلسله‌مراتب با مختصات/زاویهٔ درجه)، `slots` و `skins` برای استخوان‌های دارای اسپرایت، و `animations` با کلیدهای `rotate`/`translate` و منحنی‌های easing (cubic-bezier برای bezier/easeIn/easeOut/easeInOut) است. دکمهٔ «🦴 Spine JSON» در نوار بالا کاراکتر فعال را دانلود می‌کند.
 
 ```ts
+// core/qr.ts — تولید QR Code (byte mode، نسخه ۱ تا ۴۰، سطوح L/M/Q/H)
+QrErrorLevel = 'L' | 'M' | 'Q' | 'H'
+QrCapacityError
+getQrDataCapacity(version, level?): number
+encodeQr(text, { errorLevel?, forceVersion? }?): QrMatrix // { text, version, size, errorLevel, mask, modules }
+qrToSvg(matrix, { moduleSize?, quietZone? }?): string
+
 // core/githubStorage.ts — ذخیره/بارگذاری پروژه در GitHub Contents API
 parseGitHubRepo(input): { owner, repo }
 normalizeRepoPath(path): string
@@ -355,4 +362,4 @@ DEFAULT_GAME_TUNING: GameTuning
 ```bash
 npm test
 ```
-۳۲ فایل تست / ۱۳۳ تست برای: `skeleton`, `animation`, `engine`, `ik`, `timeline`, `serialization`, `history`, `tileMap`, `videoSettings`, `pixelSprites`, `sampleScene`, `eventRuntime`, `gifExporter`, `gameLogic`, `spineExporter`, `assets`, `godotExporter`, `unityExporter`, `zip`, `share`, `soundLibrary`, `characterLibrary`, `characterPalette`, `animationLibrary`, `mapLibrary`, `particlePresets`, `musicPresets`, `gameBundle`, `postFxPresets`, `dither`, `lightingPresets`, `githubStorage`.
+۳۳ فایل تست / ۱۳۸ تست برای: `skeleton`, `animation`, `engine`, `ik`, `timeline`, `serialization`, `history`, `tileMap`, `videoSettings`, `pixelSprites`, `sampleScene`, `eventRuntime`, `gifExporter`, `gameLogic`, `spineExporter`, `assets`, `godotExporter`, `unityExporter`, `zip`, `share`, `soundLibrary`, `characterLibrary`, `characterPalette`, `animationLibrary`, `mapLibrary`, `particlePresets`, `musicPresets`, `gameBundle`, `postFxPresets`, `dither`, `lightingPresets`, `githubStorage`, `qr`.

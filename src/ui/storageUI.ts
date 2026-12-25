@@ -2,6 +2,7 @@
 import { ProjectStore } from '../core/projectStore';
 import { buildShareUrl } from '../core/share';
 import { buildProjectZip } from '../core/projectBundle';
+import { showQrModal } from './qrModal';
 import {
   defaultProjectRepoPath,
   loadProjectFromGitHub,
@@ -51,11 +52,17 @@ export function setupStorageUI(
     btnShare.title = 'ساخت لینک اشتراک پروژه (base64 در URL)';
     btnImport.parentElement.insertBefore(btnShare, btnImport.nextSibling);
 
+    const btnQr = document.createElement('button');
+    btnQr.id = 'btnShareQr';
+    btnQr.textContent = '📱 QR';
+    btnQr.title = 'نمایش QR Code لینک اشتراک (برای لینک‌های تا ۲۹۵۳ بایت)';
+    toolbar.insertBefore(btnQr, btnShare.nextSibling);
+
     const btnZip = document.createElement('button');
     btnZip.id = 'btnExportZip';
     btnZip.textContent = '📦 Zip';
     btnZip.title = 'دانلود ZIP پروژه همراه با assetهای جداگانه';
-    btnImport.parentElement.insertBefore(btnZip, btnShare.nextSibling);
+    toolbar.insertBefore(btnZip, btnQr.nextSibling);
 
     btnShare.addEventListener('click', async () => {
       try {
@@ -147,6 +154,17 @@ export function setupStorageUI(
         flash(btnGhLoad, '✗ خطا', true);
       } finally {
         btnGhLoad.disabled = false;
+      }
+    });
+
+    btnQr.addEventListener('click', () => {
+      try {
+        const store = getStore();
+        const url = buildShareUrl(store.project, window.location.href);
+        showQrModal(url);
+      } catch (err) {
+        console.error(err);
+        alert(`ساخت QR ناموفق بود: ${(err as Error).message}`);
       }
     });
 
