@@ -22,6 +22,8 @@ import { setupDopeSheetUI } from './ui/dopeSheetUI';
 import { setupCharacterPaletteUI } from './ui/characterPaletteUI';
 import { setupCharacterColorUI } from './ui/characterColorUI';
 import { setupAnimationLibraryUI } from './ui/animationLibraryUI';
+import { setupCamera3DUI, type Camera3DState } from './ui/camera3DUI';
+import { DEFAULT_CAMERA_3D } from './core/projection3d';
 import { parseHexColor } from './core/characterPalette';
 import { setupHistoryUI } from './ui/historyUI';
 import { setupSceneUI } from './ui/sceneUI';
@@ -132,6 +134,7 @@ let refreshCharacterPalette: (() => void) | undefined = undefined;
 let refreshCharacterColor: (() => void) | undefined = undefined;
 let refreshAnimationLayers: (() => void) | undefined = undefined;
 let dopeSheetRef: (() => void) | null = null;
+let getCamera3DState: () => Camera3DState = () => ({ enabled: false, camera: { ...DEFAULT_CAMERA_3D } });
 
 function getActiveScene(): Scene {
   return store.project.scenes.find((s) => s.id === store.project.activeSceneId)!;
@@ -353,7 +356,8 @@ app.ticker.add(() => {
     visibleBones = finalWorld;
     const hovered = spriteDropHover ?? editorRef?.getHovered() ?? null;
 
-    if (showOnion) {
+    const view3D = getCamera3DState();
+    if (showOnion && !view3D.enabled) {
       const onionFrames: { worldBones: any; color: number; alpha: number }[] = [];
       const clip = engine.currentClip;
       if (clip.keyframes.length > 0) {
@@ -383,7 +387,15 @@ app.ticker.add(() => {
     charWorld.y = app.screen.height / 2 + 120;
 
     charRenderer
-      .render(engine.character.bones, finalWorld, { x: 0, y: 0 }, hovered, showSkeleton || spriteDropHover !== null, engine.character.palette)
+      .render(
+        engine.character.bones,
+        finalWorld,
+        { x: 0, y: 0 },
+        hovered,
+        showSkeleton || spriteDropHover !== null,
+        engine.character.palette,
+        view3D.enabled ? view3D.camera : undefined
+      )
       .catch((e) => console.error('[render char]', e));
 
     updateTimelineUI();
@@ -766,6 +778,8 @@ setupCharacterLibraryUI(
     refreshKeyframeDots();
   }
 );
+
+getCamera3DState = setupCamera3DUI({ enabled: false, camera: { ...DEFAULT_CAMERA_3D } });
 
 setupAnimationLibraryUI(
   () => store,

@@ -204,6 +204,17 @@
 - `src/ui/qrModal.ts` + `storageUI.ts`: دکمهٔ «📱 QR» کنار «🔗 لینک»؛ مودال با canvas، نمایش نسخه/ابعاد، دانلود PNG و SVG، بستن با Esc/کلیک؛ خطای ظرفیت برای لینک‌های بزرگ‌تر از ۲۹۵۳ بایت با راهنمای استفاده از لینک/Zip.
 - `src/core/qr.test.ts`: ۵ تست (ظرفیت‌های معلوم نسخهٔ ۱ و ۴۰ و ۱۰، ماتریس دقیق HELLO-L نسخهٔ ۱ که با کتابخانهٔ مرجع ASCII یکسان است، انتخاب نسخه/forceVersion/خطاها، UTF-8 فارسی/ایموجی و محدودیت ۲۹۵۳ بایت، خروجی SVG) → مجموع ۱۳۸ تست / ۳۳ فایل. کدگذاری ASCII با کتابخانهٔ `qrcode-terminal` سیستم مقایسه و ۸ مورد ASCII یکسان بود؛ دیکودر تصویری در دسترس نبود (QUIRC لینک نشده). build/lint پاس. UI مرورگر دستی تست نشده.
 
+### پیش‌نمایش ۳بعدی اسکلت و دوربین ۳D (کامیت‌نشده)
+- `src/core/projection3d.ts`: `Camera3D { yawDeg, pitchDeg, distance }`، `DEFAULT_CAMERA_3D`، `CAMERA_3D_LIMITS`، `clampCamera3D`، `rotatePoint3D` (چرخش Y سپس X)، `projectPoint3D` (پرسپکتیو با `scale = distance/depth` و مخفی‌کردن نقاط پشت دوربین)، `projectSkeleton3D` (تصویر استخوان‌ها و مرتب‌سازی از دورترین).
+- `src/render/skeletonRenderer.ts`: پارامتر اختیاری `camera3D` در `render`؛ در حالت ۳D اسپرایت‌ها مخفی و `renderSkeleton3D` با ضخامت/شعاع/آلفای وابسته به عمق، رنگ‌های پالت و هایلایت استخوان hover رسم می‌شود.
+- `src/ui/camera3DUI.ts` + `main.ts`: بخش «🧊 نمای سه‌بعدی» در پنل کاراکتر: چک‌باکس فعال‌سازی، اسلایدرهای Yaw/Pitch/Distance با نمایش مقدار، دکمهٔ ریست؛ در حلقهٔ رندر دوربین به `charRenderer.render` پاس می‌شود و onion skin در حالت ۳D خاموش می‌شود. حالت ۳D ذخیره نمی‌شود (فقط پیش‌نمایش نشست).
+- `src/core/projection3d.test.ts`: ۴ تست (تصویر identity در yaw/pitch صفر، چرخش‌ها و مقیاس پرسپکتیو، مخفی‌شدن پشت دوربین و clamp، تصویر اسکلت و ترتیب عمق) → مجموع ۱۴۲ تست / ۳۴ فایل. build/lint پاس. UI مرورگر دستی تست نشده؛ اتصال به R3/PXE و رندر ۳D در خروجی بازی انجام نشده.
+
+### ذخیره‌سازی Dropbox (کامیت‌نشده)
+- `src/core/dropboxStorage.ts`: `normalizeDropboxPath`، `defaultDropboxPath`، `toAsciiJson` (escape یونیکد برای هدر `Dropbox-API-Arg`)، `saveProjectToDropbox` (POST upload با mode=overwrite و Content-Type octet-stream)، `loadProjectFromDropbox` (POST download و deserialize)، `DropboxStorageError` با status. fetcher تزریق‌پذیر.
+- `src/ui/storageUI.ts`: دکمه‌های «☁️ Dropbox» و «📥 Dropbox» کنار GitHub/Zip؛ prompt مسیر و توکن، ذخیره در localStorage (`ae_dbx_path`, `ae_dbx_token`)، جایگزینی store با `__replaceStore` و toast موفقیت/خطا.
+- `src/core/dropboxStorage.test.ts`: ۵ تست (normalize/default path، escape ASCII برای مسیر فارسی، آپلود با هدرها/بدنهٔ درست، دانلود/deserialize، خطاهای 401/فایل خالی/توکن خالی/مسیر نامعتبر بدون شبکهٔ اضافه) → مجموع ۱۴۷ تست / ۳۵ فایل. build/lint پاس. UI و API واقعی Dropbox دستی/شبکه تست نشده‌اند.
+
 ## قدم بعدی (به ترتیب)
 
 ۱. **بررسی دستی در مرورگر** (روی این ماشین مرورگر نیست): `npm run dev` → بارگذاری نمونه، حالت صحنه (اسپرایت Pixel Hero + خطوط اسکلت)، Dope sheet، undo/redo، ذخیره/بارگذاری، خروجی MP4/GIF، خروجی بازی HTML (حرکت/پرش/stomp/سکه/دشمن/موسیقی/صدا/توقف/کنترل لمسی/برد و باخت)، دکمهٔ Spine JSON و بازکردن فایل‌ها.

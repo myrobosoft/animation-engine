@@ -195,9 +195,9 @@
 ### هفته ۱: ادغام با PXE
 
 #### روز ۱-۳: R3 (رندرر ۳D)
-- [ ] **R3** رو به انیمیشن بیار
-- [ ] **کاراکترها در فضای ۳D** رندر بشن
-- [ ] **دوربین ۳D** (نه فقط ۲D)
+- [ ] **R3** رو به انیمیشن بیار (پیش‌نمایش ۳D داخلی در `projection3d.ts` اضافه شد؛ اتصال به رندرر R3/PXE انجام نشده)
+- [x] **کاراکترها در فضای ۳D** رندر بشن (پیش‌نمایش ۳بعدی اسکلت در ادیتور با پرسپکتیو و مرتب‌سازی عمق — `projection3d.ts` + `SkeletonRenderer.renderSkeleton3D`)
+- [x] **دوربین ۳D** (نه فقط ۲D — دوربین مداری با Yaw/Pitch/فاصله و کنترل‌های زنده در پنل کاراکتر «🧊 نمای سه‌بعدی»)
 - [x] **نورپردازی** (flat shading, fog — ۸ گزینه در `lightingPresets.ts`: روز، غروب، شب، مه، مه آبی، غار، نئون؛ رنگ محیطی multiply، مه خطی و سایه‌زنی مسطح در خروجی بازی)
 - [x] **Dithering** (PS1-style — ماتریس Bayer 4x4 و کوانتیزاسیون ۴ سطحی در `dither.ts`؛ گزینه‌های «PS1» و «PS1 CRT» در Post-processing خروجی بازی)
 
@@ -304,7 +304,7 @@
 
 #### Cloud save (اختیاری)
 - [x] **GitHub** (ذخیره/بارگذاری در repo با Contents API — `githubStorage.ts` و دکمه‌های «☁️ GitHub» / «📥 GitHub»؛ نیازمند توکن با دسترسی Contents)
-- [ ] **Dropbox** (اختیاری)
+- [x] **Dropbox** (اختیاری — ذخیره/بارگذاری با API v2 در `dropboxStorage.ts` و دکمه‌های «☁️ Dropbox» / «📥 Dropbox»؛ نیازمند توکن دسترسی)
 
 #### Export/Import پیشرفته
 - [x] **Zip** (با همه‌ی assetها — `project.json` + `assets/*` + `manifest.json` + README)

@@ -2,6 +2,7 @@ import * as PIXI from 'pixi.js';
 import type { WorldBone } from '../core/skeleton';
 import type { Bone, CharacterPalette } from '../core/types';
 import { normalizeCharacterPalette, parseHexColor } from '../core/characterPalette';
+import { projectSkeleton3D, type Camera3D } from '../core/projection3d';
 
 interface SpriteEntry {
   sprite: PIXI.Sprite;
@@ -34,8 +35,15 @@ export class SkeletonRenderer {
     origin: { x: number; y: number },
     hoveredBoneId: string | null,
     showSkeleton = true,
-    palette?: CharacterPalette
+    palette?: CharacterPalette,
+    camera3D?: Camera3D
   ): Promise<void> {
+    if (camera3D) {
+      this.spriteLayer.visible = false;
+      this.renderSkeleton3D(worldBones, origin, hoveredBoneId, showSkeleton, palette, camera3D);
+      return;
+    }
+    this.spriteLayer.visible = true;
     const version = this.spriteCacheVersion;
     await this.syncSprites(bones, worldBones, origin);
     if (version !== this.spriteCacheVersion) return;
@@ -144,6 +152,45 @@ export class SkeletonRenderer {
       this.joints.fill({ color: jointColor, alpha: 0.9 });
       this.joints.circle(origin.x + b.start.x, origin.y + b.start.y, 6);
       this.joints.stroke({ width: 2, color: 0x111111 });
+    }
+  }
+
+  /** رندر پیش‌نمایش ۳بعدی اسکلت با دوربین پرسپکتیو. */
+  private renderSkeleton3D(
+    worldBones: Record<string, WorldBone>,
+    origin: { x: number; y: number },
+    hoveredBoneId: string | null,
+    show: boolean,
+    palette: CharacterPalette | undefined,
+    camera: Camera3D
+  ): void {
+    this.gfx.clear();
+    this.joints.clear();
+    this.onionGfx.clear();
+    if (!show) return;
+    const colors = normalizeCharacterPalette(palette);
+    const boneColor = parseHexColor(colors.bone, 0x4a9eff);
+    const jointColor = parseHexColor(colors.joint, 0xffcc00);
+    const outlineColor = parseHexColor(colors.outline, 0x111111);
+    const projected = projectSkeleton3D(worldBones, camera, origin);
+    for (const b of projected) {
+      const isHovered = b.id === hoveredBoneId;
+      const width = Math.max(2, Math.min(14, 6 * b.scale)) * (isHovered ? 1.35 : 1);
+      this.gfx.setStrokeStyle({
+        width,
+        color: isHovered ? 0xffcc00 : boneColor,
+        alpha: Math.max(0.35, Math.min(0.95, 0.55 + b.scale * 0.2)),
+      });
+      this.gfx.moveTo(b.start.x, b.start.y);
+      this.gfx.lineTo(b.end.x, b.end.y);
+      this.gfx.stroke();
+    }
+    for (const b of projected) {
+      const radius = Math.max(2.5, Math.min(12, 6 * b.scale));
+      this.joints.circle(b.start.x, b.start.y, radius);
+      this.joints.fill({ color: jointColor, alpha: 0.92 });
+      this.joints.circle(b.start.x, b.start.y, radius);
+      this.joints.stroke({ width: Math.max(1, 2 * b.scale), color: outlineColor });
     }
   }
 

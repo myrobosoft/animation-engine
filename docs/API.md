@@ -230,6 +230,21 @@ exportProjectToSpineJSON(project, characterId?): string // کاراکتر مشخ
 خروجی شامل `bones` (سلسله‌مراتب با مختصات/زاویهٔ درجه)، `slots` و `skins` برای استخوان‌های دارای اسپرایت، و `animations` با کلیدهای `rotate`/`translate` و منحنی‌های easing (cubic-bezier برای bezier/easeIn/easeOut/easeInOut) است. دکمهٔ «🦴 Spine JSON» در نوار بالا کاراکتر فعال را دانلود می‌کند.
 
 ```ts
+// core/dropboxStorage.ts — ذخیره/بارگذاری پروژه در Dropbox API v2
+normalizeDropboxPath(path): string
+defaultDropboxPath(projectName): string
+toAsciiJson(value): string
+saveProjectToDropbox(project, path, token, fetcher?): Promise<DropboxSaveResult>
+loadProjectFromDropbox(path, token, fetcher?): Promise<Project>
+
+// core/projection3d.ts — دوربین و تصویرسازی ۳بعدی اسکلت
+Camera3D { yawDeg, pitchDeg, distance }
+DEFAULT_CAMERA_3D / CAMERA_3D_LIMITS
+clampCamera3D(camera): Camera3D
+rotatePoint3D(point, camera): Point3D
+projectPoint3D(point, camera, center?): ProjectedPoint // { x, y, scale, depth, visible }
+projectSkeleton3D(worldBones, camera, center?): ProjectedBone3D[] // مرتب‌شده از دورترین
+
 // core/qr.ts — تولید QR Code (byte mode، نسخه ۱ تا ۴۰، سطوح L/M/Q/H)
 QrErrorLevel = 'L' | 'M' | 'Q' | 'H'
 QrCapacityError
@@ -362,4 +377,4 @@ DEFAULT_GAME_TUNING: GameTuning
 ```bash
 npm test
 ```
-۳۳ فایل تست / ۱۳۸ تست برای: `skeleton`, `animation`, `engine`, `ik`, `timeline`, `serialization`, `history`, `tileMap`, `videoSettings`, `pixelSprites`, `sampleScene`, `eventRuntime`, `gifExporter`, `gameLogic`, `spineExporter`, `assets`, `godotExporter`, `unityExporter`, `zip`, `share`, `soundLibrary`, `characterLibrary`, `characterPalette`, `animationLibrary`, `mapLibrary`, `particlePresets`, `musicPresets`, `gameBundle`, `postFxPresets`, `dither`, `lightingPresets`, `githubStorage`, `qr`.
+۳۵ فایل تست / ۱۴۷ تست برای: `skeleton`, `animation`, `engine`, `ik`, `timeline`, `serialization`, `history`, `tileMap`, `videoSettings`, `pixelSprites`, `sampleScene`, `eventRuntime`, `gifExporter`, `gameLogic`, `spineExporter`, `assets`, `godotExporter`, `unityExporter`, `zip`, `share`, `soundLibrary`, `characterLibrary`, `characterPalette`, `animationLibrary`, `mapLibrary`, `particlePresets`, `musicPresets`, `gameBundle`, `postFxPresets`, `dither`, `lightingPresets`, `githubStorage`, `qr`, `projection3d`, `dropboxStorage`.

@@ -4,6 +4,11 @@ import { buildShareUrl } from '../core/share';
 import { buildProjectZip } from '../core/projectBundle';
 import { showQrModal } from './qrModal';
 import {
+  defaultDropboxPath,
+  loadProjectFromDropbox,
+  saveProjectToDropbox,
+} from '../core/dropboxStorage';
+import {
   defaultProjectRepoPath,
   loadProjectFromGitHub,
   parseGitHubRepo,
@@ -168,6 +173,69 @@ export function setupStorageUI(
       }
     });
 
+    const btnDbxSave = document.createElement('button');
+    btnDbxSave.id = 'btnDropboxSave';
+    btnDbxSave.textContent = '☁️ Dropbox';
+    btnDbxSave.title = 'ذخیرهٔ پروژه در Dropbox (نیازمند توکن دسترسی به فایل‌ها)';
+    toolbar.insertBefore(btnDbxSave, btnGhLoad.nextSibling);
+
+    const btnDbxLoad = document.createElement('button');
+    btnDbxLoad.id = 'btnDropboxLoad';
+    btnDbxLoad.textContent = '📥 Dropbox';
+    btnDbxLoad.title = 'بارگذاری پروژه از Dropbox';
+    toolbar.insertBefore(btnDbxLoad, btnDbxSave.nextSibling);
+
+    btnDbxSave.addEventListener('click', async () => {
+      try {
+        const store = getStore();
+        const input = askDropboxConfig(store.project.name, true);
+        if (!input) return;
+        btnDbxSave.disabled = true;
+        const result = await saveProjectToDropbox(store.project, input.path, input.token);
+        rememberDropbox(input.path);
+        flash(btnDbxSave, '✓ ذخیره شد');
+        const toast = document.getElementById('toast');
+        if (toast) {
+          toast.textContent = `✓ پروژه در Dropbox ذخیره شد (${result.path})`;
+          toast.className = 'show';
+          setTimeout(() => (toast.className = ''), 3500);
+        }
+      } catch (err) {
+        console.error(err);
+        alert(`ذخیره در Dropbox ناموفق:\n${(err as Error).message}`);
+        flash(btnDbxSave, '✗ خطا', true);
+      } finally {
+        btnDbxSave.disabled = false;
+      }
+    });
+
+    btnDbxLoad.addEventListener('click', async () => {
+      try {
+        const store = getStore();
+        const input = askDropboxConfig(store.project.name, false);
+        if (!input) return;
+        btnDbxLoad.disabled = true;
+        const loaded = await loadProjectFromDropbox(input.path, input.token);
+        const newStore = new ProjectStore(loaded);
+        await (globalThis as any).__replaceStore?.(newStore);
+        rememberDropbox(input.path);
+        onAfterLoad();
+        flash(btnDbxLoad, '✓ بارگذاری شد');
+        const toast = document.getElementById('toast');
+        if (toast) {
+          toast.textContent = `✓ پروژه «${loaded.name}» از Dropbox بارگذاری شد`;
+          toast.className = 'show';
+          setTimeout(() => (toast.className = ''), 3500);
+        }
+      } catch (err) {
+        console.error(err);
+        alert(`بارگذاری از Dropbox ناموفق:\n${(err as Error).message}`);
+        flash(btnDbxLoad, '✗ خطا', true);
+      } finally {
+        btnDbxLoad.disabled = false;
+      }
+    });
+
     btnZip.addEventListener('click', () => {
       try {
         const store = getStore();
@@ -257,6 +325,27 @@ function askGitHubConfig(projectName: string, forSave: boolean): { config: GitHu
     config: { owner, repo, branch: branchInput.trim() || 'main', path: pathInput.trim() },
     token: tokenInput.trim(),
   };
+}
+
+function rememberDropbox(path: string): void {
+  storeValue('ae_dbx_path', path);
+  storeValue('ae_dbx_token', storedValue('ae_dbx_token'));
+}
+
+function askDropboxConfig(projectName: string, forSave: boolean): { path: string; token: string } | null {
+  const defaultPath = forSave
+    ? defaultDropboxPath(projectName)
+    : storedValue('ae_dbx_path') || defaultDropboxPath(projectName);
+  const pathInput = window.prompt('مسیر فایل در Dropbox:', storedValue('ae_dbx_path') || defaultPath);
+  if (pathInput === null || !pathInput.trim()) return null;
+  const tokenInput = window.prompt(
+    'توکن دسترسی Dropbox (فقط روی همین مرورگر ذخیره می‌شود):',
+    storedValue('ae_dbx_token')
+  );
+  if (tokenInput === null || !tokenInput.trim()) return null;
+  const token = tokenInput.trim();
+  storeValue('ae_dbx_token', token);
+  return { path: pathInput.trim(), token };
 }
 
 function flash(btn: HTMLButtonElement, text: string, isError = false): void {
