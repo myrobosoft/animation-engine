@@ -14,6 +14,8 @@ import { setupStorageUI } from './ui/storageUI';
 import { setupBoneEditor, getLivePose, setLivePose, clearLivePose } from './ui/boneEditor';
 import { setupSpriteUI } from './ui/spriteUI';
 import { setupAssetBrowserUI } from './ui/assetBrowserUI';
+import { setupCharacterLibraryUI } from './ui/characterLibraryUI';
+import { decodeShareToken, readShareToken } from './core/share';
 import { computeWorldBones, pickBoneBySegment } from './core/skeleton';
 import { setupAnimationLayersUI } from './ui/animationLayersUI';
 import { setupDopeSheetUI } from './ui/dopeSheetUI';
@@ -27,6 +29,8 @@ import { setupExportUI } from './ui/exportUI';
 import { setupGameExportUI } from './ui/gameExportUI';
 import { setupSpineExportUI } from './ui/spineExportUI';
 import { setupGodotExportUI } from './ui/godotExportUI';
+import { setupUnityExportUI } from './ui/unityExportUI';
+import { setupMusicUI } from './ui/musicUI';
 import { setupIKUI, getIKTargets, clearIKTargets } from './ui/ikUI';
 import { setupCurveEditor } from './ui/curveEditor';
 import { applyPoseTemplate } from './core/poseLibrary';
@@ -155,7 +159,21 @@ function buildEngineFromStore() {
 async function init() {
   const lastId = getLastProjectId();
   let loaded: ProjectStore | null = null;
-  if (lastId) {
+  const shareToken = readShareToken(window.location.hash);
+  if (shareToken) {
+    try {
+      const shared = decodeShareToken(shareToken);
+      loaded = new ProjectStore(shared);
+      await loaded.saveNow();
+      window.history.replaceState(null, '', window.location.pathname + window.location.search);
+      console.log('[init] loaded from share link ✓', shared.name);
+      toast('پروژه از لینک اشتراک بارگذاری شد ✓');
+    } catch (err) {
+      console.warn('[init] invalid share link', err);
+      loaded = null;
+    }
+  }
+  if (!loaded && lastId) {
     try { loaded = await ProjectStore.load(lastId); }
     catch (err) { console.warn('[init] load failed', err); }
   }
@@ -722,6 +740,13 @@ setupAssetBrowserUI(
     buildEngineFromStore();
   }
 );
+setupCharacterLibraryUI(
+  () => store,
+  () => {
+    buildEngineFromStore();
+    refreshKeyframeDots();
+  }
+);
 
 dopeSheetRef = setupDopeSheetUI({
   getStore: () => store,
@@ -801,6 +826,8 @@ setupExportUI({
 setupGameExportUI(() => store);
 setupSpineExportUI(() => store);
 setupGodotExportUI(() => store);
+setupUnityExportUI(() => store);
+setupMusicUI(() => store);
 
 ikUI = setupIKUI(() => store, () => engine);
 curveEditor = setupCurveEditor(() => store);

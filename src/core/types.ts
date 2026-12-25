@@ -207,5 +207,7 @@ export interface Project {
   activeSceneId: string;
   assets: Record<string, string>;
   pixelHeroPalette?: PixelHeroPalette;
+  /** سبک موسیقی پس‌زمینهٔ خروجی بازی (musicPresets.ts) */
+  gameMusicStyle?: string;
   exportSettings?: ExportSettings;
 }

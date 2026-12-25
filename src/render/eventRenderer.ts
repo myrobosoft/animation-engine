@@ -9,7 +9,7 @@ export class EventRenderer {
   private flashGfx = new PIXI.Graphics();
   private particleGfx = new PIXI.Graphics();
   private container: PIXI.Container;
-  private particles: { x: number; y: number; vx: number; vy: number; life: number; maxLife: number }[] = [];
+  private particles: { x: number; y: number; vx: number; vy: number; life: number; maxLife: number; color: number; gravity: number }[] = [];
 
   constructor(container: PIXI.Container) {
     this.container = container;
@@ -64,19 +64,30 @@ export class EventRenderer {
       } else if (evt.effectKind === 'particles') {
         // spawn ذرات در اولین فریم
         if (eff.elapsed < dt * 1.5) {
-          const count = Math.floor(20 * intensity);
+          const style = evt.particleStyle ?? 'burst';
+          const count = Math.floor((style === 'sparkle' ? 26 : 20) * intensity);
           const cx = evt.targetX ?? viewWidth / 2;
           const cy = evt.targetY ?? viewHeight / 2;
           for (let i = 0; i < count; i++) {
-            const angle = (Math.PI * 2 * i) / count + Math.random() * 0.3;
-            const speed = 80 + Math.random() * 200;
+            let vx: number, vy: number, x = cx, y = cy, gravity = 300;
+            if (style === 'rise') {
+              vx = (Math.random() - 0.5) * 90; vy = -70 - Math.random() * 140;
+              gravity = 50; y += 20;
+            } else if (style === 'fall') {
+              x += (Math.random() - 0.5) * 260; y -= 140 + Math.random() * 80;
+              vx = (Math.random() - 0.5) * 60; vy = -10 + Math.random() * 40;
+            } else if (style === 'sparkle') {
+              vx = (Math.random() - 0.5) * 120; vy = -50 - Math.random() * 100;
+              gravity = 20;
+            } else {
+              const angle = (Math.PI * 2 * i) / count + Math.random() * 0.3;
+              const speed = 80 + Math.random() * 200;
+              vx = Math.cos(angle) * speed; vy = Math.sin(angle) * speed;
+            }
             this.particles.push({
-              x: cx,
-              y: cy,
-              vx: Math.cos(angle) * speed,
-              vy: Math.sin(angle) * speed,
-              life: 0,
+              x, y, vx, vy, life: 0,
               maxLife: 0.8 + Math.random() * 0.6,
+              color, gravity,
             });
           }
         }
@@ -92,12 +103,11 @@ export class EventRenderer {
       if (pt.life > pt.maxLife) { toRemove.push(i); continue; }
       pt.x += pt.vx * dt;
       pt.y += pt.vy * dt;
-      pt.vy += 300 * dt; // gravity
+      pt.vy += pt.gravity * dt;
       const alpha = 1 - pt.life / pt.maxLife;
       const size = 3 + 3 * alpha;
-      // رنگ پیش‌فرض (نارنجی) — می‌شه از evt.color استفاده کرد
       this.particleGfx.circle(pt.x, pt.y, size);
-      this.particleGfx.fill({ color: 0xffcc44, alpha });
+      this.particleGfx.fill({ color: pt.color, alpha });
     }
     for (let i = toRemove.length - 1; i >= 0; i--) {
       this.particles.splice(toRemove[i], 1);

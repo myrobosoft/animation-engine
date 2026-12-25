@@ -1,7 +1,9 @@
 import type { ProjectStore } from '../core/projectStore';
 import type { Scene } from '../core/types';
-import type { SceneEvent, EffectKind } from '../core/events';
+import type { SceneEvent, EffectKind, ParticleStyle } from '../core/events';
 import { createSoundEvent, createEffectEvent, sortEvents } from '../core/events';
+import { SOUND_PRESETS, buildPresetSound } from '../core/soundLibrary';
+import { PARTICLE_PRESETS, buildParticlePreset } from '../core/particlePresets';
 
 export interface EventUIOptions {
   getStore: () => ProjectStore;
@@ -31,20 +33,28 @@ export function setupEventUI(opts: EventUIOptions): EventUI {
     <h3>🔔 Eventها</h3>
     <input type="file" id="soundUpload" accept="audio/*" style="display:none" />
     <button id="btnAddSound">🔊 افزودن صدا @ زمان فعلی</button>
+    <select id="soundPresetSelect" style="width:100%; margin-bottom:4px"></select>
+    <button id="btnAddPresetSound">🎵 افزودن صدای آماده @ زمان فعلی</button>
     <button id="btnAddFlash">⚡ Flash</button>
     <button id="btnAddShake">📳 Shake</button>
     <button id="btnAddFade">🌑 Fade</button>
     <button id="btnAddParticles">✨ Particles</button>
+    <select id="particlePresetSelect" style="width:100%; margin-bottom:4px"></select>
+    <button id="btnAddParticlePreset">💥 افزودن افکت آماده @ زمان فعلی</button>
     <div id="eventList" style="margin-top:6px"></div>
   `;
   panelScene.appendChild(section);
 
   const soundUpload = section.querySelector('#soundUpload') as HTMLInputElement;
   const btnAddSound = section.querySelector('#btnAddSound') as HTMLButtonElement;
+  const soundPresetSelect = section.querySelector('#soundPresetSelect') as HTMLSelectElement;
+  const btnAddPresetSound = section.querySelector('#btnAddPresetSound') as HTMLButtonElement;
   const btnAddFlash = section.querySelector('#btnAddFlash') as HTMLButtonElement;
   const btnAddShake = section.querySelector('#btnAddShake') as HTMLButtonElement;
   const btnAddFade = section.querySelector('#btnAddFade') as HTMLButtonElement;
   const btnAddParticles = section.querySelector('#btnAddParticles') as HTMLButtonElement;
+  const particlePresetSelect = section.querySelector('#particlePresetSelect') as HTMLSelectElement;
+  const btnAddParticlePreset = section.querySelector('#btnAddParticlePreset') as HTMLButtonElement;
   const eventList = section.querySelector('#eventList') as HTMLDivElement;
 
   // events در scene.events ذخیره می‌شن
@@ -88,11 +98,37 @@ export function setupEventUI(opts: EventUIOptions): EventUI {
     }
   });
 
+  // ─── افزودن صدای آماده از کتابخانهٔ سنتزی ───
+  for (const preset of SOUND_PRESETS) {
+    const opt = document.createElement('option');
+    opt.value = preset.id;
+    opt.textContent = preset.name;
+    soundPresetSelect.appendChild(opt);
+  }
+  btnAddPresetSound.addEventListener('click', () => {
+    try {
+      const preset = buildPresetSound(soundPresetSelect.value || 'jump');
+      const store = getStore();
+      store.snapshot('add preset sound event');
+      const assetId = store.addAsset(preset.dataUrl);
+      const evt = createSoundEvent(preset.name, getTime(), assetId);
+      ensureEvents().push(evt);
+      sortSceneEvents();
+      store.markDirty();
+      refresh();
+      onEventsChanged();
+      toast(`صدای «${preset.name}» اضافه شد @ ${getTime().toFixed(2)}s`);
+    } catch (err) {
+      console.error('[event] preset sound failed', err);
+      toast('افزودن صدای آماده ناموفق بود', true);
+    }
+  });
+
   // ─── افزودن افکت‌ها ───
-  function addEffect(kind: EffectKind, name: string, dur = 0.5, intensity = 0.8, color = 0xffffff) {
+  function addEffect(kind: EffectKind, name: string, dur = 0.5, intensity = 0.8, color = 0xffffff, style?: ParticleStyle) {
     const store = getStore();
     store.snapshot(`add ${kind} event`);
-    const evt = createEffectEvent(name, getTime(), kind, dur, intensity, color);
+    const evt = createEffectEvent(name, getTime(), kind, dur, intensity, color, style);
     ensureEvents().push(evt);
     sortSceneEvents();
     store.markDirty();
@@ -105,6 +141,24 @@ export function setupEventUI(opts: EventUIOptions): EventUI {
   btnAddShake.addEventListener('click', () => addEffect('shake', 'Shake', 0.5, 0.8, 0xffffff));
   btnAddFade.addEventListener('click', () => addEffect('fade', 'Fade', 1.0, 0.8, 0x000000));
   btnAddParticles.addEventListener('click', () => addEffect('particles', 'Particles', 1.5, 0.9, 0xffcc44));
+
+  for (const preset of PARTICLE_PRESETS) {
+    const opt = document.createElement('option');
+    opt.value = preset.id;
+    opt.textContent = `${preset.label} (${preset.name})`;
+    opt.title = preset.description;
+    particlePresetSelect.appendChild(opt);
+  }
+  btnAddParticlePreset.addEventListener('click', () => {
+    try {
+      const preset = buildParticlePreset(particlePresetSelect.value || 'explosion');
+      addEffect('particles', preset.name, preset.duration, preset.intensity, preset.color, preset.style);
+      toast(`افکت «${preset.label}» اضافه شد @ ${getTime().toFixed(2)}s`);
+    } catch (err) {
+      console.error('[event] particle preset failed', err);
+      toast('افزودن افکت آماده ناموفق بود', true);
+    }
+  });
 
   // ─── لیست eventها ───
   function refresh() {

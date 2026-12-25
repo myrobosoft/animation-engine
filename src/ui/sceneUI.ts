@@ -1,6 +1,7 @@
 import type { ProjectStore } from '../core/projectStore';
 import type { LevelObjectKind, SceneCharacterObject, SceneLevelObject, SceneMapObject } from '../core/types';
 import { addPathKeyframe } from '../core/scene';
+import { MAP_PRESETS, createLibraryMap, getMapPreset } from '../core/mapLibrary';
 
 export interface SceneUIOptions {
   getStore: () => ProjectStore;
@@ -56,6 +57,60 @@ export function setupSceneUI(opts: SceneUIOptions): { refresh: () => void } {
   );
   if (cameraSection) panelScene.insertBefore(levelSection, cameraSection);
   else panelScene.appendChild(levelSection);
+
+  // بخش نقشه‌های آماده + پالت رنگ هر نقشه
+  const mapSection = document.createElement('div');
+  mapSection.className = 'section';
+  mapSection.innerHTML = `<h3>🗺 نقشه‌های آماده</h3>
+<select id="mapPresetSelect" style="width:100%; margin-bottom:4px"></select>
+<div id="mapPresetPalette" style="display:flex; gap:4px; margin-bottom:6px; flex-wrap:wrap"></div>
+<button id="btnApplyMapPreset" type="button">🗺 اعمال نقشه آماده</button>`;
+  if (cameraSection) panelScene.insertBefore(mapSection, cameraSection);
+  else panelScene.appendChild(mapSection);
+  const mapPresetSelect = mapSection.querySelector('#mapPresetSelect') as HTMLSelectElement;
+  const mapPresetPalette = mapSection.querySelector('#mapPresetPalette') as HTMLDivElement;
+  const btnApplyMapPreset = mapSection.querySelector('#btnApplyMapPreset') as HTMLButtonElement;
+  for (const preset of MAP_PRESETS) {
+    const opt = document.createElement('option');
+    opt.value = preset.id;
+    opt.textContent = preset.name;
+    opt.title = preset.description;
+    mapPresetSelect.appendChild(opt);
+  }
+  const renderMapPalette = () => {
+    const preset = getMapPreset(mapPresetSelect.value);
+    mapPresetPalette.innerHTML = '';
+    if (!preset) return;
+    for (const entry of preset.palette) {
+      const swatch = document.createElement('span');
+      swatch.title = entry.name;
+      swatch.style.cssText = `width:16px; height:16px; border-radius:3px; border:2px solid ${entry.accent}; background:${entry.color}`;
+      mapPresetPalette.appendChild(swatch);
+    }
+  };
+  mapPresetSelect.addEventListener('change', renderMapPalette);
+  renderMapPalette();
+  btnApplyMapPreset.addEventListener('click', () => {
+    try {
+      const store = getStore();
+      store.snapshot('apply map preset');
+      const scene = getScene();
+      scene.tileMap = createLibraryMap(mapPresetSelect.value);
+      store.markDirty();
+      onSceneChanged();
+      refresh();
+      const preset = getMapPreset(mapPresetSelect.value);
+      const toast = document.getElementById('toast');
+      if (toast && preset) {
+        toast.textContent = `✓ نقشهٔ «${preset.name}» اعمال شد`;
+        toast.className = 'show';
+        setTimeout(() => (toast.className = ''), 2500);
+      }
+    } catch (err) {
+      console.error('[scene] apply map preset failed', err);
+      alert(`اعمال نقشه ناموفق بود: ${(err as Error).message}`);
+    }
+  });
 
   const levelObjectList = levelSection.querySelector('#levelObjectList') as HTMLDivElement;
   const levelObjCoords = levelSection.querySelector('#levelObjCoords') as HTMLDivElement;

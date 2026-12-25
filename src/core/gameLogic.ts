@@ -405,6 +405,7 @@ export interface GameTrigger {
   name: string;
   src?: string;
   effectKind?: string;
+  particleStyle?: string;
   duration: number;
   intensity: number;
   color: number;
@@ -423,6 +424,7 @@ export function buildGameTriggers(
     time: number;
     assetId?: string;
     effectKind?: string;
+    particleStyle?: string;
     duration?: number;
     intensity?: number;
     color?: number;
@@ -440,6 +442,7 @@ export function buildGameTriggers(
         type: 'effect',
         name: event.name,
         effectKind: event.effectKind ?? 'flash',
+        particleStyle: event.particleStyle,
         duration: event.duration ?? 0.5,
         intensity: event.intensity ?? 1,
         color: event.color ?? 0xffffff,
@@ -456,6 +459,7 @@ export function buildGameTriggers(
         name: event.name,
         src,
         effectKind: undefined,
+        particleStyle: undefined,
         duration: event.duration ?? 0,
         intensity: event.intensity ?? 1,
         color: event.color ?? 0xffffff,

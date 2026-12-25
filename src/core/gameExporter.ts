@@ -1,5 +1,6 @@
 import type { Project, Scene } from './types';
 import { getTileRects } from './tileMap';
+import { buildMusicTrack } from './musicPresets';
 import {
   DEFAULT_GAME_TUNING,
   buildGameEntities,
@@ -80,7 +81,7 @@ let musicTimer = null;
 let firedTriggers = {};
 let particles = [];
 const fx = { flashUntil: 0, flashStart: 0, flashColor: '#ffffff', flashAlpha: 0.5, shakeUntil: 0, shakeMag: 0, fadeUntil: 0, fadeStart: 0, fadeDur: 0 };
-const MUSIC_NOTES = [330, 392, 440, 392, 523, 440, 392, 294];
+const MUSIC = GAME_DATA.music || { notes: [330, 392, 440, 392, 523, 440, 392, 294], stepMs: 180, wave: 'triangle', volume: 0.018 };
 
 // افکت‌های صوتی با WebAudio ساخته می‌شوند (بدون فایل خارجی)
 function ensureAudio() {
@@ -131,10 +132,10 @@ function startMusic() {
   let step = 0;
   musicTimer = setInterval(() => {
     if (muted || paused || state.status !== 'playing') return;
-    const freq = MUSIC_NOTES[step % MUSIC_NOTES.length];
-    playTone(freq, freq, 0.16, 'triangle', 0.018);
+    const freq = MUSIC.notes[step % MUSIC.notes.length];
+    playTone(freq, freq, MUSIC.stepMs / 1000 * 0.9, MUSIC.wave || 'triangle', MUSIC.volume || 0.018);
     step++;
-  }, 180);
+  }, MUSIC.stepMs || 180);
 }
 function resetRunState() {
   firedTriggers = {};
@@ -166,18 +167,38 @@ function fireTrigger(t) {
     fx.fadeDur = dur;
     fx.fadeUntil = state.time + dur;
   } else if (t.effectKind === 'particles') {
-    const count = Math.max(6, Math.round(12 * intensity));
+    const style = t.particleStyle || 'burst';
+    const count = Math.max(6, Math.round((style === 'sparkle' ? 18 : 12) * intensity));
+    const palette = [0xff4fa3, 0xffe066, 0x4fc3f7, 0x5ce68a, 0xb388ff, 0xff8c2a];
+    const baseColor = t.color == null ? 0xffd166 : t.color;
     for (let i = 0; i < count; i++) {
-      const ang = (Math.PI * 2 * i) / count + Math.random() * 0.5;
-      const speed = 60 + Math.random() * 120;
+      let vx = 0, vy = 0, gravity = 340, life = 0.6 + Math.random() * 0.4, x = state.player.x + 16, y = state.player.y + 24;
+      if (style === 'rise') {
+        vx = (Math.random() - 0.5) * 70;
+        vy = -60 - Math.random() * 120;
+        gravity = 60;
+        life = 0.7 + Math.random() * 0.5;
+      } else if (style === 'fall') {
+        x += (Math.random() - 0.5) * 180;
+        y -= 120 + Math.random() * 60;
+        vx = (Math.random() - 0.5) * 60;
+        vy = -20 + Math.random() * 50;
+        life = 1.1 + Math.random() * 0.7;
+      } else if (style === 'sparkle') {
+        vx = (Math.random() - 0.5) * 90;
+        vy = -40 - Math.random() * 90;
+        gravity = 20;
+        life = 0.8 + Math.random() * 0.6;
+      } else {
+        const ang = (Math.PI * 2 * i) / count + Math.random() * 0.5;
+        const speed = 60 + Math.random() * 120;
+        vx = Math.cos(ang) * speed;
+        vy = Math.sin(ang) * speed - 60;
+      }
+      const color = style === 'fall' ? palette[i % palette.length] : baseColor;
       particles.push({
-        x: state.player.x + 16,
-        y: state.player.y + 24,
-        vx: Math.cos(ang) * speed,
-        vy: Math.sin(ang) * speed - 60,
-        life: 0.6 + Math.random() * 0.4,
-        maxLife: 1,
-        color: '#' + (t.color == null ? 0xffd166 : t.color).toString(16).padStart(6, '0'),
+        x, y, vx, vy, gravity, life, maxLife: life,
+        color: '#' + color.toString(16).padStart(6, '0'),
       });
     }
   }
@@ -327,7 +348,7 @@ function update() {
     p.life -= 1 / 60;
     p.x += p.vx / 60;
     p.y += p.vy / 60;
-    p.vy += 340 / 60;
+    p.vy += (p.gravity == null ? 340 : p.gravity) / 60;
   }
   particles = particles.filter(p => p.life > 0);
 }
@@ -428,7 +449,8 @@ function render() {
     const px = (pt.x - CAM.x) * (LW/W), py = (pt.y - CAM.y) * (LH/H);
     ctx.globalAlpha = Math.max(0, Math.min(1, pt.life / pt.maxLife));
     ctx.fillStyle = pt.color;
-    ctx.fillRect(px - 2, py - 2, 4, 4);
+    const psize = pt.gravity < 100 ? 5 : 4;
+    ctx.fillRect(px - psize / 2, py - psize / 2, psize, psize);
   }
   ctx.globalAlpha = 1;
   if (state.time < fx.flashUntil) {
@@ -525,6 +547,7 @@ export function buildGameData(project: Project, scene: Scene) {
     enemies,
     sounds,
     triggers,
+    music: buildMusicTrack(project.gameMusicStyle),
     camera: scene.camera,
     tileMapWidth,
     tileMapHeight,

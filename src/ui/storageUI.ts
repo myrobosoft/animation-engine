@@ -1,5 +1,7 @@
 // Storage UI
 import { ProjectStore } from '../core/projectStore';
+import { buildShareUrl } from '../core/share';
+import { buildProjectZip } from '../core/projectBundle';
 
 export function setupStorageUI(
   getStore: () => ProjectStore,
@@ -32,6 +34,69 @@ export function setupStorageUI(
   });
 
   btnImport.addEventListener('click', () => fileInput.click());
+
+  // دکمه‌های اشتراک‌گذاری با لینک و خروجی ZIP (به‌صورت پویا در نوار بالا)
+  if (btnImport.parentElement) {
+    const btnShare = document.createElement('button');
+    btnShare.id = 'btnShare';
+    btnShare.textContent = '🔗 لینک';
+    btnShare.title = 'ساخت لینک اشتراک پروژه (base64 در URL)';
+    btnImport.parentElement.insertBefore(btnShare, btnImport.nextSibling);
+
+    const btnZip = document.createElement('button');
+    btnZip.id = 'btnExportZip';
+    btnZip.textContent = '📦 Zip';
+    btnZip.title = 'دانلود ZIP پروژه همراه با assetهای جداگانه';
+    btnImport.parentElement.insertBefore(btnZip, btnShare.nextSibling);
+
+    btnShare.addEventListener('click', async () => {
+      try {
+        const store = getStore();
+        const url = buildShareUrl(store.project, window.location.href);
+        let copied = false;
+        if (navigator.clipboard?.writeText) {
+          try {
+            await navigator.clipboard.writeText(url);
+            copied = true;
+          } catch {
+            copied = false;
+          }
+        }
+        if (copied) {
+          flash(btnShare, '✓ کپی شد');
+          const toast = document.getElementById('toast');
+          if (toast) {
+            toast.textContent = `✓ لینک اشتراک کپی شد (${Math.round(url.length / 1024)} KB)`;
+            toast.className = 'show';
+            setTimeout(() => (toast.className = ''), 3000);
+          }
+        } else {
+          window.prompt('لینک اشتراک را کپی کنید:', url);
+        }
+      } catch (err) {
+        console.error(err);
+        alert(`ساخت لینک ناموفق: ${(err as Error).message}`);
+      }
+    });
+
+    btnZip.addEventListener('click', () => {
+      try {
+        const store = getStore();
+        const zip = buildProjectZip(store.project);
+        const blob = new Blob([zip.buffer as ArrayBuffer], { type: 'application/zip' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${store.project.name || 'project'}.zip`;
+        a.click();
+        URL.revokeObjectURL(url);
+        flash(btnZip, '✓ دانلود شد');
+      } catch (err) {
+        console.error(err);
+        alert(`خروجی ZIP ناموفق: ${(err as Error).message}`);
+      }
+    });
+  }
 
   fileInput.addEventListener('change', async () => {
     const file = fileInput.files?.[0];

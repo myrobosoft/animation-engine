@@ -258,7 +258,7 @@ describe('game entities and export', () => {
     expect(html).toContain('data-touch="jump"');
     expect(html).toContain('function playSfx');
     expect(html).toContain('function startMusic');
-    expect(html).toContain('MUSIC_NOTES');
+    expect(html).toContain('GAME_DATA.music');
     expect(html).toContain('AudioContext');
     expect(html).toContain('KeyM');
     expect(html).toContain('KeyP');

@@ -8,6 +8,9 @@ export type SceneEventType = 'sound' | 'effect';
 
 export type EffectKind = 'flash' | 'shake' | 'fade' | 'particles';
 
+/** سبک حرکت ذرات برای افکت particles */
+export type ParticleStyle = 'burst' | 'rise' | 'fall' | 'sparkle';
+
 export interface SceneEvent {
   id: string;
   type: SceneEventType;
@@ -26,6 +29,8 @@ export interface SceneEvent {
   /** مختصات هدف (برای particles) */
   targetX?: number;
   targetY?: number;
+  /** سبک ذرات (برای particles) — پیش‌فرض burst */
+  particleStyle?: ParticleStyle;
 }
 
 export function createSoundEvent(
@@ -48,9 +53,10 @@ export function createEffectEvent(
   kind: EffectKind,
   duration = 0.5,
   intensity = 0.8,
-  color = 0xffffff
+  color = 0xffffff,
+  particleStyle?: ParticleStyle
 ): SceneEvent {
-  return {
+  const event: SceneEvent = {
     id: `evt_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
     type: 'effect',
     name,
@@ -60,6 +66,8 @@ export function createEffectEvent(
     intensity,
     color,
   };
+  if (particleStyle) event.particleStyle = particleStyle;
+  return event;
 }
 
 export function sortEvents(events: SceneEvent[]): SceneEvent[] {

@@ -255,7 +255,7 @@
 
 #### روز ۴-۵: خروجی‌های دیگه
 - [x] **خروجی به Godot** (اختیاری — پروژهٔ Godot 4.2 به‌صورت zip: `project.godot`، `main.tscn`، `game.gd` با فیزیک/سکه/دشمن/برد و باخت)
-- [ ] **خروجی به Unity** (اختیاری)
+- [x] **خروجی به Unity** (اختیاری — زیپ شامل `GameBootstrap.cs`، `.meta`، `ProjectVersion.txt`، `manifest.json` و `README.txt`؛ گیم‌پلی هندسی با فیزیک/سکه/دشمن/stomp/برد و باخت)
 - [x] **خروجی به Spine JSON** (برای موتورهای بازی — استخوان‌ها، اسلات/اسپرایت‌ها و کلیپ‌ها)
 
 #### روز ۶-۷: مستندات
@@ -279,27 +279,27 @@
 ### هفته ۱-۲: کتابخانه‌ی asset
 
 #### کاراکترها
-- [ ] **۱۰+ کاراکتر آماده** (پیکسلی، وکتوری، ...)
-- [ ] **انیمیشن‌های آماده** (idle, walk, run, jump, ...)
+- [x] **۱۰+ کاراکتر آماده** (۱۶ کاراکتر در `characterLibrary.ts`: Stickman، Full Human، Robot، Bird، Pixel Hero، Chibi، Knight، Mage، Ninja، Zombie، Goblin، Giant، Slime، Ghost، Dino، Alien، Snowman — قابل افزودن از پنل)
+- [x] **انیمیشن‌های آماده** (۸ کلیپ `idle, walk, run, jump, wave, attack, fall, fly` در `sampleAnimations.ts` که به هر کاراکتر کتابخانه هم داده می‌شوند)
 - [ ] **پالت رنگ** برای هر کاراکتر
 
 #### نقشه‌ها
-- [ ] **۲۰+ نقشه‌ی آماده** (دشت، جنگل، شهر، ...)
-- [ ] **Tile palette** برای هر نقشه
+- [x] **۲۰+ نقشه‌ی آماده** (۲۴ نقشه در `mapLibrary.ts`: دشت، جنگل، بیابان، برفی، ساحل، غار، آتشفشان، قلعه، شهر، فضا، زیرآب، استوایی، باتلاق، قبرستان، شیرینی، یخچال، کارخانه، کوهستان، آسمان، مزرعه، معدن، ویرانه، سایبرپانک، پاییز — با زمین، سکو و برخورد)
+- [x] **Tile palette** برای هر نقشه (پالت ۶رنگی اختصاصی هر نقشه + نمایش swatch در پنل صحنه)
 - [x] **آبجکت‌ها** (دشمن/سکه/نقطهٔ شروع به‌صورت آبجکت قابل‌درگ در صحنه و خروجی بازی)
 
 #### صداها
-- [ ] **افکت‌های صوتی** (jump, coin, hit, ...)
-- [ ] **موسیقی** (چند سبک)
+- [x] **افکت‌های صوتی** (۱۱ صدای آمادهٔ سنتزی WAV در `soundLibrary.ts`: Jump, Coin, Hurt, Stomp, Win, Game Over, Powerup, Laser, Explosion, Select Blip, Spring — قابل افزودن از پنل Event)
+- [x] **موسیقی** (چند سبک — ۷ سبک در `musicPresets.ts`: چیپ‌تان، ماجراجویی، آرام، حماسی، استوایی، باس، فضایی؛ قابل انتخاب در پنل صحنه و تزریق در خروجی بازی)
 
 #### افکت‌ها
-- [ ] **Particle effects** (explosion, smoke, ...)
+- [x] **Particle effects** (۱۰ افکت آماده در `particlePresets.ts`: Explosion، Smoke، Sparkle، Dust، Fire، Confetti، Heal، Magic، Splash، Leaves با سبک‌های burst/rise/fall/sparkle — در ادیتور و خروجی بازی)
 - [ ] **Post-processing** (bloom, ...)
 
 ### هفته ۳-۴: همکاری و ذخیره‌سازی
 
 #### Share link
-- [ ] **ذخیره در URL** (base64)
+- [x] **ذخیره در URL** (base64 — دکمهٔ 🔗 لینک؛ توکن در hash آدرس و بارگذاری خودکار در شروع)
 - [ ] **QR code** (برای اشتراک‌گذاری)
 
 #### Cloud save (اختیاری)
@@ -307,7 +307,7 @@
 - [ ] **Dropbox** (اختیاری)
 
 #### Export/Import پیشرفته
-- [ ] **Zip** (با همه‌ی assetها)
+- [x] **Zip** (با همه‌ی assetها — `project.json` + `assets/*` + `manifest.json` + README)
 - [ ] **Bundle** (برای بازی)
 
 ### هفته ۵-۶: مستندات و جامعه
@@ -316,7 +316,7 @@
 - [ ] **README حرفه‌ای** (با اسکرین‌شات، ویدیو)
 - [ ] **آموزش‌ها** (ویدیو + متن)
 - [ ] **API docs** (برای توسعه‌دهندگان)
-- [ ] **FAQ**
+- [x] **FAQ** (`docs/FAQ.md`)
 
 #### جامعه
 - [ ] **GitHub Issues** فعال

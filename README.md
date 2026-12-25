@@ -11,12 +11,15 @@ A browser-based 2D skeletal animation editor and game exporter built with TypeSc
 - **Scene composition** — Place multiple animated characters and maps with camera control
 - **Timeline & keyframes** — Visual timeline with easing curves and onion skin preview
 - **Event system** — Trigger sounds and effects (flash, shake, fade, particles) at precise times
-- **Multi-format export** — WebM, MP4, GIF, PNG sequences, a playable standalone HTML game, Spine JSON, and a Godot 4 project ZIP
+- **Multi-format export** — WebM, MP4, GIF, PNG sequences, a playable standalone HTML game, Spine JSON, a Godot 4 project ZIP, and a Unity 2D bootstrap ZIP
 - **Game export physics & logic** — Gravity, AABB collision, jump (coyote time/buffer), run, patrol enemies, coins, score, lives and win/lose states
 - **Game controls & audio** — Keyboard and on-screen touch controls, WebAudio sound effects and looping background music with mute toggle
 - **Level objects** — Place draggable spawn, coin and enemy markers on the scene; the HTML game export uses them directly
 - **Timed triggers** — Scene effect/sound events fire once at their time during gameplay (flash, shake, fade, particles, audio)
 - **Asset browser** — Browse project images/audio with preview, playback, size, usage list and undoable delete
+- **Sharing** — Share projects via base64 URL link or export a ZIP bundle with raw assets and manifest
+- **Game music styles** — 7 selectable background music styles (chiptune, adventure, calm, epic, tropical, boss, space) embedded in the exported HTML game\n- **Particle effect presets** — 10 built-in particle effects (explosion, smoke, sparkle, dust, fire, confetti, heal, magic, splash, leaves) for editor events and game export\n- **Built-in SFX library** — 11 synthesized WAV sound presets (jump, coin, hurt, stomp, win, game over, powerup, laser, explosion, ...)
+- **Ready map library** — 24 tile maps (meadow, forest, desert, snow, cave, volcano, castle, city, space, underwater, cyberpunk, ...) with per-map color palettes\n- **Ready character library** — 17 ready characters (human, robot, bird, pixel hero, knight, mage, ninja, zombie, goblin, giant, slime, ghost, dino, alien, snowman, ...) with 8 ready animation clips each
 - **Undo/Redo** — 50-step history with named snapshots
 - **Persistent storage** — IndexedDB auto-save plus JSON project export/import
 - **Sample library** — 5 characters (including a pixel hero with IK) with 8+ ready-to-use animations
@@ -82,6 +85,7 @@ npm run format        # Auto-format with Prettier
 - [API Reference](docs/API.md) — Core engine API (types, animation, IK, scene, tile map, events, export)
 - [Tutorial](docs/TUTORIAL.md) — Step-by-step editor guide (Persian)
 - [Game Guide](docs/GAME_GUIDE.md) — Building, playing and customizing the exported HTML game, and Godot export (Persian)
+- [FAQ](docs/FAQ.md) — Frequently asked questions (Persian)
 - [Examples](docs/EXAMPLES.md) — Ready-to-use code snippets
 - [Contributing Guide](AGENTS.md) — Coding conventions, build commands, and workflow
 - [Roadmap](roadmap.md) — Feature status and development plan (Persian)

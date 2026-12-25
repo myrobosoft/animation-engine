@@ -5,7 +5,7 @@
 ## وضعیت Git
 
 - آخرین کامیت‌های روی `main`/`origin/main`: `8f5170f` (مستندات رندر اسپرایت و خروجی بازی)، `cb03153` (فیزیک و منطق بازی در خروجی HTML)، `a607a72` (رندر اسپرایت صحنه + اسکلت روی آن)، `9cd3127` (مستندات)، `004dc21` (رفع باگ‌ها)، `ba5bd6a` (Pixel Hero IK + صدای نمونه).
-- **کار کامیت‌نشدهٔ روی دیسک:** افکت‌های صوتی/موسیقی/Eventهای صوتی صحنه و کنترل لمسی در خروجی HTML (`src/core/gameLogic.ts` + `src/core/gameExporter.ts` + `src/core/gameLogic.test.ts`) + خروجی Spine JSON (`src/core/spineExporter.ts` + `src/core/spineExporter.test.ts` + `src/ui/spineExportUI.ts` + `src/main.ts`) + مستندات (`docs/GAME_GUIDE.md`, `docs/EXAMPLES.md`, `docs/API.md`, `docs/TUTORIAL.md`, `README.md`) + `roadmap.md`/`HANDOFF.md`. تست‌ها (۸۳ تست / ۱۸ فایل)، `npm run build` و `npm run lint` (۰ error، ۶۰ warning) پاس شده‌اند. تغییرات را فقط وقتی کاربر گفت «git کن»/«کامیت کن» کامیت کن.
+- **کار کامیت‌نشدهٔ روی دیسک:** لینک اشتراک URL (`src/core/share.ts` + `share.test.ts`) + بستهٔ ZIP پروژه (`src/core/projectBundle.ts`) + دکمه‌های 🔗/📦 در `storageUI.ts` + بارگذاری از hash در `main.ts` + `docs/FAQ.md` و به‌روزرسانی `roadmap.md`/`docs/API.md`/`README.md`/`HANDOFF.md`. تست‌ها ۸۷ تست / ۱۹ فایل، build/lint پاس. تغییرات را فقط وقتی کاربر گفت «push»/«git کن»/«کامیت کن» کامیت کن.
 
 ## چه چیزی تازه ساخته شد
 
@@ -110,6 +110,50 @@
 - `src/ui/godotExportUI.ts` + `main.ts`: دکمهٔ «🤖 Godot» در نوار بالا برای دانلود ZIP.
 - تست‌ها: `zip.test.ts` (۲) و `godotExporter.test.ts` (۴) → مجموع ۸۳ تست / ۱۸ فایل. ZIP نمونه با `python3 -m zipfile -t` اعتبارسنجی شد. build/lint پاس.
 - **Godot روی این ماشین نصب نیست**؛ پروژهٔ تولیدشده در Godot باز/اجرا نشده است. تصاویر/انیمیشن/صدا/Trigger در خروجی Godot نیستند.
+
+### اشتراک‌گذاری با لینک و بستهٔ ZIP پروژه (کامیت‌نشده)
+- `src/core/share.ts`: `base64UrlEncode/Decode` (UTF-8)، `encodeShareToken`/`decodeShareToken` (استفاده از `serialize`/`deserialize` با validation)، `buildShareUrl` و `readShareToken` (hash `#p=...`).
+- `src/core/projectBundle.ts`: `buildProjectZip(project)` → ZIP شامل `project.json`، `manifest.json` (assetId → فایل/نوع/حجم)، `assets/*` (تصاویر/صداهای decode شده) و `README.txt`.
+- `src/ui/storageUI.ts`: دکمه‌های 🔗 لینک (کپی در clipboard با fallback `prompt`) و 📦 Zip (دانلود `.zip`).
+- `src/main.ts`: هنگام شروع، اگر `#p=` در URL باشد پروژه از لینک بارگذاری و autosave می‌شود و hash پاک می‌شود.
+- `src/core/share.test.ts`: ۴ تست (base64url، توکن پروژه، URL/hash، محتوای ZIP) → مجموع ۸۷ تست / ۱۹ فایل. `docs/FAQ.md` اضافه شد؛ چک‌لیست‌های «ذخیره در URL»، «Zip» و «FAQ» در `roadmap.md` تیک خورد.
+- بررسی‌ها: `npm test`، `npm run build` و `npm run lint` (۰ error) پاس. UI در مرورگر دستی تست نشده.
+
+### کتابخانهٔ افکت‌های صوتی سنتزی (کامیت‌نشده)
+- `src/core/soundLibrary.ts`: `synthesizeWav(tones, sampleRate?)` (ترکیب چند تن با موج‌های sine/square/triangle/sawtooth/noise و envelope، خروجی WAV 16-bit mono)، `wavToDataUrl` (base64 استاندارد)، `SOUND_PRESETS` (۱۱ صدای Jump, Coin, Hurt, Stomp, Win, Game Over, Powerup, Laser, Explosion, Select Blip, Spring)، `getSoundPresetDataUrl` (کش) و `buildPresetSound`.
+- `src/ui/eventUI.ts`: select «صدای آماده» + دکمهٔ افزودن؛ asset را به پروژه اضافه و Event صوتی در زمان فعلی می‌سازد (با snapshot/undo). نام‌ها با aliasهای `mapSoundEvents` هم‌خوان‌اند تا در خروجی بازی مستقیم نگاشت شوند.
+- `src/core/soundLibrary.test.ts`: ۴ تست (ساختار WAV و نمونه‌ها، قطعی بودن/موج‌ها، ۱۱ preset و data URL، base64) → مجموع ۹۱ تست / ۲۰ فایل. build/lint پاس؛ UI در مرورگر دستی تست نشده.
+
+### کتابخانهٔ کاراکترهای آماده (کامیت‌نشده)
+- `src/core/characterLibrary.ts`: ۱۷ preset (`Stickman`, `Full Human`, `Robot`, `Bird`, `Pixel Hero`, `Chibi Hero`, `Knight`, `Mage`, `Ninja`, `Zombie`, `Goblin`, `Giant`, `Slime`, `Ghost`, `Dino`, `Alien`, `Snowman`) با ساختار استخوانی متنوع (شنل/شمشیر/کلاه/عصا/شال/گوش/آنتن/دم/بال و ...)، `createLibraryCharacter(presetId, uniqueSuffix?)` با id جدید و ۸ کلیپ آماده از `sampleAnimations` (Pixel Hero با اسپرایت‌های استخوانی).
+- `src/ui/characterLibraryUI.ts` + `main.ts`: بخش «🧙 کتابخانهٔ کاراکتر» در پنل کاراکتر (select + دکمهٔ افزودن)؛ کاراکتر به پروژه اضافه و فعال می‌شود (با snapshot/undo) و در صورت نیاز assetهای Pixel Hero اضافه می‌شوند.
+- `src/core/characterLibrary.test.ts`: ۴ تست (تعداد/یکتایی، اعتبار سلسله‌مراتب و کلیپ‌ها، کپی مستقل و خطای preset ناشناس، اسپرایت فقط برای Pixel Hero) → مجموع ۹۵ تست / ۲۱ فایل. build/lint پاس؛ UI در مرورگر دستی تست نشده.
+
+### کتابخانهٔ نقشه‌های آماده + پالت (کامیت‌نشده)
+- `src/core/mapLibrary.ts`: ۲۴ نقشهٔ آماده (`meadow, forest, desert, snowfield, beach, cave, volcano, castle, city, space, underwater, jungle, swamp, graveyard, candy, ice, factory, mountain, sky, farm, mines, ruins, cyberpunk, autumn`) با `MAP_PRESETS` (نام/توضیح/پالت ۶رنگی/`config`)، `buildLibraryMap(config)` (زمین + پس‌زمینه + سکوهای معلق با برخورد + تزئینات فورگراند با RNG قطعی و بدون تکرار ستون)، `createLibraryMap(id)` و `getMapPreset(id)`. خروجی همیشه `isTileMap` معتبر است.
+- `src/ui/sceneUI.ts`: بخش «🗺 نقشه‌های آماده» در پنل صحنه: select + نمایش swatch پالت + دکمهٔ اعمال (snapshot/undo، جایگزینی `scene.tileMap`). رندر loop نقشه را خودکار sync می‌کند.
+- `src/core/mapLibrary.test.ts`: ۳ تست (۲۰+ نقشهٔ یکتا و پالت، اعتبار زمین/برخورد/سکو/تزئینات/پس‌زمینه، قطعی بودن/استقلال/رد id ناشناس) → مجموع ۹۸ تست / ۲۲ فایل. build/lint پاس؛ UI در مرورگر دستی تست نشده.
+
+### افکت‌های ذره‌ای آماده (کامیت‌نشده)
+- `src/core/particlePresets.ts`: ۱۰ افکت (`Explosion`, `Smoke`, `Sparkle`, `Dust`, `Fire`, `Confetti`, `Heal`, `Magic`, `Splash`, `Leaves`) با `style` (`burst/rise/fall/sparkle`)، duration/intensity/color و `buildParticlePreset`/`getParticlePreset`.
+- `src/core/events.ts`: `ParticleStyle` + فیلد اختیاری `SceneEvent.particleStyle`؛ `createEffectEvent` پارامتر ۷ام اختیاری `particleStyle`.
+- `src/core/gameLogic.ts`: `GameTrigger.particleStyle` و انتقال آن از Event در `buildGameTriggers`.
+- `src/core/gameExporter.ts`: `fireTrigger` برای هر سبک مسیر/جاذبه/رنگ متفاوت می‌سازد (`fall` با رنگ‌های متنوع کاغذرنگی، `rise` سبک، `sparkle` جرقه، `burst` شعاعی) + `gravity` هر ذره.
+- `src/render/eventRenderer.ts`: پیش‌نمایش ادیتور هم `particleStyle` و `color` Event را رعایت می‌کند.
+- `src/ui/eventUI.ts`: select افکت آماده + دکمهٔ افزودن در پنل Eventها.
+- `src/core/particlePresets.test.ts`: ۲ تست (اعتبار presetها، انتقال به GameTrigger) → مجموع ۱۰۰ تست / ۲۳ فایل. build/lint پاس؛ UI در مرورگر دستی تست نشده.
+
+### خروجی Unity 2D (کامیت‌نشده)
+- `src/core/unityExporter.ts`: `buildUnityProject(project)` → `Assets/Scripts/GameBootstrap.cs` (C# با دادهٔ JSON تعبیه‌شده از `buildGameData`)، `.meta`، `ProjectSettings/ProjectVersion.txt` (2022.3)، `Packages/manifest.json`، `README.txt`؛ `exportUnityZip(project)` → ZIP. اسکریپت در `Start` صحنه را هندسی می‌سازد: سکوها، بازیکن با فیزیک AABB دستی (جاذبه/پرش/دویدن)، دوربین، سکه‌ها، دشمن‌های گشت‌زن، stomp، جان/امتیاز، برد/باخت/R restart و HUD با `OnGUI`.
+- `src/ui/unityExportUI.ts` + `main.ts`: دکمهٔ «🎮 Unity» بعد از دکمهٔ Godot برای دانلود ZIP.
+- `src/core/unityExporter.test.ts`: ۳ تست (فایل‌ها/اسکریپت، JSON معتبر و دادهٔ صحنه، ZIP و خطای بدون صحنه) → مجموع ۱۰۳ تست / ۲۴ فایل. ZIP نمونه با `python3 -m zipfile -t` معتبر است؛ build/lint پاس. **Unity روی این ماشین نیست** و اسکریپت اجرا/کامپایل نشده؛ اسپرایت/انیمیشن/صدا/Trigger در خروجی نیستند.
+
+### موسیقی پس‌زمینه با چند سبک (کامیت‌نشده)
+- `src/core/musicPresets.ts`: ۷ سبک (`chiptune, adventure, calm, epic, tropical, boss, space`) با `wave`، `stepMs`، `volume` و آرایهٔ `notes`؛ `getMusicStyle(id?)` با fallback به چیپ‌تان و `buildMusicTrack(id?)`.
+- `src/core/types.ts`: فیلد اختیاری `Project.gameMusicStyle`.
+- `src/core/gameExporter.ts`: `buildGameData` حالا `music: buildMusicTrack(project.gameMusicStyle)` برمی‌گرداند؛ اسکریپت خروجی به‌جای `MUSIC_NOTES` ثابت از `GAME_DATA.music` (نت/گام/موج/حجم) استفاده می‌کند.
+- `src/ui/musicUI.ts` + `main.ts`: بخش «🎵 موسیقی بازی» در پنل صحنه با select سبک و توضیح، ذخیره در پروژه با snapshot/undo.
+- `src/core/musicPresets.test.ts`: ۳ تست (اعتبار سبک‌ها، ساخت ترک مستقل/fallback، تزریق در `buildGameData` و HTML خروجی) → مجموع ۱۰۶ تست / ۲۵ فایل. `gameLogic.test.ts` به `GAME_DATA.music` به‌روز شد. build/lint پاس و اسکریپت خروجی با `node --check` معتبر است. UI در مرورگر دستی تست نشده.
 
 ## قدم بعدی (به ترتیب)
 

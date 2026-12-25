@@ -230,6 +230,51 @@ exportProjectToSpineJSON(project, characterId?): string // کاراکتر مشخ
 خروجی شامل `bones` (سلسله‌مراتب با مختصات/زاویهٔ درجه)، `slots` و `skins` برای استخوان‌های دارای اسپرایت، و `animations` با کلیدهای `rotate`/`translate` و منحنی‌های easing (cubic-bezier برای bezier/easeIn/easeOut/easeInOut) است. دکمهٔ «🦴 Spine JSON» در نوار بالا کاراکتر فعال را دانلود می‌کند.
 
 ```ts
+// core/musicPresets.ts — سبک‌های موسیقی بازی
+MUSIC_STYLES: { id, name, label, description, wave, stepMs, volume, notes }[] // ۷ سبک
+DEFAULT_MUSIC_STYLE_ID: 'chiptune'
+getMusicStyle(id?): MusicStyle
+buildMusicTrack(id?): { id, name, wave, stepMs, volume, notes }
+// Project.gameMusicStyle?: string
+
+// core/unityExporter.ts — خروجی پروژهٔ Unity 2D
+buildUnityProject(project): { 'Assets/Scripts/GameBootstrap.cs', ... } // اسکریپت + تنظیمات + README
+exportUnityZip(project): Uint8Array // ZIP پروژهٔ Unity (روش store)
+
+// core/particlePresets.ts — افکت‌های ذره‌ای آماده
+PARTICLE_PRESETS: { id, name, label, description, style, duration, intensity, color }[] // ۱۰ افکت
+getParticlePreset(id): ParticlePreset | undefined
+buildParticlePreset(id): ParticlePreset
+// SceneEvent.particleStyle: 'burst' | 'rise' | 'fall' | 'sparkle'
+
+// core/mapLibrary.ts — نقشه‌های آماده (TileMap) + پالت رنگ
+MAP_PRESETS: { id, name, description, palette, config }[] // ۲۴ نقشه
+createLibraryMap(presetId): TileMap
+buildLibraryMap(config): TileMap
+getMapPreset(id): MapPreset | undefined
+DEFAULT_MAP_PALETTE: MapPaletteEntry[]
+
+// core/characterLibrary.ts — کتابخانهٔ کاراکترهای آماده
+CHARACTER_PRESETS: { id, name, description, build() }[] // ۱۷ کاراکتر
+createLibraryCharacter(presetId, uniqueSuffix?): Character // با id جدید و ۸ کلیپ آماده
+
+// core/soundLibrary.ts — افکت‌های صوتی آماده (WAV سنتزی در حافظه)
+SOUND_PRESETS: { id, name, tones }[] // ۱۱ صدای آماده
+synthesizeWav(tones, sampleRate?): Uint8Array // WAV 16-bit mono
+wavToDataUrl(bytes): string
+getSoundPresetDataUrl(id): string
+buildPresetSound(id): { id, name, dataUrl }
+
+// core/share.ts — لینک اشتراک (base64 URL-safe در hash)
+encodeShareToken(project): string
+decodeShareToken(token): Project
+buildShareUrl(project, baseUrl, param?): string
+readShareToken(hash, param?): string | null
+base64UrlEncode(bytes): string / base64UrlDecode(text): Uint8Array
+
+// core/projectBundle.ts — بستهٔ ZIP پروژه
+buildProjectZip(project): Uint8Array // project.json + manifest.json + assets/* + README.txt
+
 // core/godotExporter.ts — خروجی پروژهٔ Godot 4
 buildGodotProject(project): { 'project.godot': string, 'main.tscn': string, 'game.gd': string }
 exportGodotZip(project): Uint8Array // ZIP پروژهٔ Godot (روش store)
@@ -265,4 +310,4 @@ DEFAULT_GAME_TUNING: GameTuning
 ```bash
 npm test
 ```
-۱۸ فایل تست / ۸۳ تست برای: `skeleton`, `animation`, `engine`, `ik`, `timeline`, `serialization`, `history`, `tileMap`, `videoSettings`, `pixelSprites`, `sampleScene`, `eventRuntime`, `gifExporter`, `gameLogic`, `spineExporter`, `assets`, `godotExporter`, `zip`.
+۲۵ فایل تست / ۱۰۶ تست برای: `skeleton`, `animation`, `engine`, `ik`, `timeline`, `serialization`, `history`, `tileMap`, `videoSettings`, `pixelSprites`, `sampleScene`, `eventRuntime`, `gifExporter`, `gameLogic`, `spineExporter`, `assets`, `godotExporter`, `unityExporter`, `zip`, `share`, `soundLibrary`, `characterLibrary`, `mapLibrary`, `particlePresets`, `musicPresets`.
