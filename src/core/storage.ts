@@ -58,6 +58,7 @@ export function scheduleAutosave(
   getJson: () => string,
   delayMs = 1500
 ): void {
+  if (typeof window === 'undefined') return;
   if (timer !== null) clearTimeout(timer);
   timer = window.setTimeout(async () => {
     timer = null;
@@ -71,9 +72,11 @@ export function scheduleAutosave(
 }
 
 export function getLastProjectId(): string | null {
+  if (typeof localStorage === 'undefined') return null;
   return localStorage.getItem(LAST_KEY);
 }
 
 export function setLastProjectId(id: string): void {
+  if (typeof localStorage === 'undefined') return;
   localStorage.setItem(LAST_KEY, id);
 }

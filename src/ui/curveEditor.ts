@@ -108,6 +108,7 @@ export function setupCurveEditor(getStore: () => ProjectStore): CurveEditor {
 
   // درگ روی canvas
   canvas.addEventListener('pointerdown', (e) => {
+    getStore().snapshot('curve edit');
     const rect = canvas.getBoundingClientRect();
     const x = ((e.clientX - rect.left) / rect.width);
     const y = 1 - ((e.clientY - rect.top) / rect.height);
@@ -147,6 +148,7 @@ export function setupCurveEditor(getStore: () => ProjectStore): CurveEditor {
   }
 
   presetSel.addEventListener('change', () => {
+    getStore().snapshot('curve preset');
     if (presetSel.value === 'custom') {
       const b = PRESETS.custom.bezier!;
       currentBezier = { ...b };

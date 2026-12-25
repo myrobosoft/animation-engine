@@ -27,6 +27,20 @@ export class History {
     }
   }
 
+  /** جایگزینی وضعیت فعلی (آخرین snapshot) حین ویرایش‌های پیوسته مثل درگ. */
+  replaceCurrent(json: string, label?: string): void {
+    if (this.cursor < 0) {
+      this.push(json, label || 'edit');
+      return;
+    }
+    if (this.stack[this.cursor].json === json && label === undefined) return;
+    this.stack[this.cursor] = {
+      json,
+      label: label ?? this.stack[this.cursor].label,
+      time: Date.now(),
+    };
+  }
+
   undo(): string | null {
     if (!this.canUndo) return null;
     this.cursor--;

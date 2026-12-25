@@ -171,7 +171,11 @@ deserialize(json): Project   // اعتبارسنجی و مهاجرت داده‌
 
 کلاس `ProjectStore`:
 ```ts
-const store = new ProjectStore(project);
+const store = new ProjectStore(project); // یک snapshot پایه ثبت می‌شود
+store.snapshot('label'); // قبل از تغییر
+// ... اعمال تغییر ...
+store.markDirty();       // وضعیت نهایی را در تاریخچه ثبت و autosave را زمان‌بندی می‌کند
+store.undo(); store.redo(); // canUndo / canRedo
 store.snapshot('add keyframe');   // برای Undo
 store.markDirty();                // autosave با تأخیر ۱٫۵ ثانیه
 await store.saveNow();
@@ -377,4 +381,4 @@ DEFAULT_GAME_TUNING: GameTuning
 ```bash
 npm test
 ```
-۳۵ فایل تست / ۱۴۷ تست برای: `skeleton`, `animation`, `engine`, `ik`, `timeline`, `serialization`, `history`, `tileMap`, `videoSettings`, `pixelSprites`, `sampleScene`, `eventRuntime`, `gifExporter`, `gameLogic`, `spineExporter`, `assets`, `godotExporter`, `unityExporter`, `zip`, `share`, `soundLibrary`, `characterLibrary`, `characterPalette`, `animationLibrary`, `mapLibrary`, `particlePresets`, `musicPresets`, `gameBundle`, `postFxPresets`, `dither`, `lightingPresets`, `githubStorage`, `qr`, `projection3d`, `dropboxStorage`.
+۳۷ فایل تست / ۱۵۴ تست برای: `skeleton`, `animation`, `engine`, `ik`, `timeline`, `serialization`, `history`, `projectStore`, `tileMap`, `videoSettings`, `pixelSprites`, `sampleScene`, `eventRuntime`, `gifExporter`, `gameLogic`, `gamePlaythrough`, `spineExporter`, `assets`, `godotExporter`, `unityExporter`, `zip`, `share`, `soundLibrary`, `characterLibrary`, `characterPalette`, `animationLibrary`, `mapLibrary`, `particlePresets`, `musicPresets`, `gameBundle`, `postFxPresets`, `dither`, `lightingPresets`, `githubStorage`, `qr`, `projection3d`, `dropboxStorage`.

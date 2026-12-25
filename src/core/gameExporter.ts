@@ -44,6 +44,10 @@ export function exportToGameHTML(project: Project): string {
   #touch .right { right:14px; }
   #touch button { width:58px; height:58px; border-radius:50%; border:2px solid rgba(255,255,255,.35); background:rgba(0,0,0,.45); color:#fff; font-size:22px; touch-action:none; user-select:none; -webkit-user-select:none; }
   #touch button.active { background:rgba(255,209,102,.55); transform:scale(.94); }
+  #hud-actions { position:absolute; top:12px; right:12px; display:flex; gap:6px; z-index:12; }
+  #hud-actions button, #overlay-restart { background:rgba(0,0,0,.6); border:1px solid rgba(255,255,255,.25); color:#fff; border-radius:8px; padding:8px 12px; font-size:15px; cursor:pointer; font-family:inherit; }
+  #hud-actions button:hover, #overlay-restart:hover { background:rgba(0,0,0,.8); }
+  #overlay-restart { position:absolute; left:50%; bottom:20%; transform:translateX(-50%); display:none; z-index:12; font-size:14px; padding:10px 18px; }
   @media (pointer: coarse), (max-width: 720px) {
     #touch { display:block; }
     #controls { display:none; }
@@ -52,8 +56,14 @@ export function exportToGameHTML(project: Project): string {
 </head>
 <body>
 <div id="game"><div id="viewport"><canvas id="c"></canvas>
-<div id="hud"><div>🎮 ${escapeHtml(project.name)}</div><div id="hud-stats" style="font-size:11px;color:#ffd166;margin-top:4px">❤️ 3 · ⭐ 0</div><div style="font-size:10px;color:#888;margin-top:4px" id="hud-pos">x: 0 y: 0</div></div>
-<div id="controls"><div><kbd>← →</kbd> حرکت</div><div><kbd>Shift</kbd> دویدن</div><div><kbd>Space</kbd> پرش</div><div><kbd>P</kbd> توقف</div><div><kbd>Enter</kbd> شروع دوباره</div><div><kbd>M</kbd> قطع/وصل صدا</div></div>
+<div id="hud"><div>🎮 ${escapeHtml(project.name)}</div><div id="hud-stats" style="font-size:11px;color:#ffd166;margin-top:4px">❤️ 3 · ⭐ 0</div><div id="hud-time" style="font-size:10px;color:#8fd3ff;margin-top:2px">⏱ 0.0s · 🏆 0</div><div style="font-size:10px;color:#888;margin-top:4px" id="hud-pos">x: 0 y: 0</div></div>
+<div id="hud-actions">
+  <button type="button" id="btn-game-pause" title="توقف (P)" aria-label="توقف">⏸</button>
+  <button type="button" id="btn-game-mute" title="صدا (M)" aria-label="صدا">🔊</button>
+  <button type="button" id="btn-game-restart" title="شروع دوباره (R)" aria-label="شروع دوباره">🔄</button>
+</div>
+<button type="button" id="overlay-restart">🔄 شروع دوباره</button>
+<div id="controls"><div><kbd>← →</kbd> حرکت</div><div><kbd>Shift</kbd> دویدن</div><div><kbd>Space</kbd> پرش</div><div><kbd>P</kbd> توقف</div><div><kbd>R</kbd> شروع دوباره</div><div><kbd>Enter</kbd> شروع دوباره</div><div><kbd>M</kbd> قطع/وصل صدا</div></div>
 <div id="touch">
   <div class="pad left">
     <button type="button" data-touch="left" aria-label="چپ">◀</button>
@@ -85,6 +95,10 @@ let audioCtx = null;
 let musicTimer = null;
 let firedTriggers = {};
 let particles = [];
+let bestScore = 0;
+const BEST_KEY = 'ae_game_best_' + String(GAME_DATA.projectName || 'game');
+try { bestScore = Number(localStorage.getItem(BEST_KEY)) || 0; } catch (e) {}
+const overlayRestartBtn = document.getElementById('overlay-restart');
 const fx = { flashUntil: 0, flashStart: 0, flashColor: '#ffffff', flashAlpha: 0.5, shakeUntil: 0, shakeMag: 0, fadeUntil: 0, fadeStart: 0, fadeDur: 0 };
 const MUSIC = GAME_DATA.music || { notes: [330, 392, 440, 392, 523, 440, 392, 294], stepMs: 180, wave: 'triangle', volume: 0.018 };
 const offCanvas = document.createElement('canvas');
@@ -201,6 +215,7 @@ function playSfx(name) {
 }
 function startMusic() {
   if (musicTimer) return;
+  if (!MUSIC.notes || !MUSIC.notes.length) return;
   ensureAudio();
   let step = 0;
   musicTimer = setInterval(() => {
@@ -214,6 +229,29 @@ function resetRunState() {
   firedTriggers = {};
   particles = [];
   fx.flashUntil = 0; fx.shakeUntil = 0; fx.fadeUntil = 0;
+}
+function updateHudButtons() {
+  const bp = document.getElementById('btn-game-pause');
+  const bm = document.getElementById('btn-game-mute');
+  if (bp) bp.textContent = paused ? '▶' : '⏸';
+  if (bm) bm.textContent = muted ? '🔇' : '🔊';
+}
+function resetGame() {
+  state = createGameState(GAME_DATA.playerStart, GAME_DATA.coins || [], GAME_DATA.enemies || []);
+  resetRunState();
+  paused = false;
+  jumpPressed = false;
+  restartPressed = false;
+  for (const k of Object.keys(keys)) keys[k] = false;
+  touchState.left = false; touchState.right = false; touchState.run = false;
+  document.querySelectorAll('[data-touch]').forEach(b => b.classList.remove('active'));
+  updateHudButtons();
+}
+function updateBest() {
+  if ((state.status === 'won' || state.status === 'over') && state.score > bestScore) {
+    bestScore = state.score;
+    try { localStorage.setItem(BEST_KEY, String(bestScore)); } catch (e) {}
+  }
 }
 function fireTrigger(t) {
   ensureAudio();
@@ -304,14 +342,52 @@ window.addEventListener('keydown', e => {
   }
   if (e.code === 'Space' && !e.repeat) jumpPressed = true;
   if (e.code === 'Enter' && !e.repeat) restartPressed = true;
-  if ((e.code === 'KeyP' || e.code === 'Escape') && !e.repeat && state.status === 'playing') paused = !paused;
+  if ((e.code === 'KeyP' || e.code === 'Escape') && !e.repeat && state.status === 'playing') {
+    paused = !paused;
+    updateHudButtons();
+  }
   if (e.code === 'KeyM' && !e.repeat) {
     muted = !muted;
     if (!muted) startMusic();
+    updateHudButtons();
   }
+  if (e.code === 'KeyR' && !e.repeat) resetGame();
 });
 window.addEventListener('keyup', e => keys[e.code] = false);
-window.addEventListener('blur', () => { for (const k of Object.keys(keys)) keys[k] = false; });
+window.addEventListener('blur', () => {
+  for (const k of Object.keys(keys)) keys[k] = false;
+  touchState.left = false; touchState.right = false; touchState.run = false;
+  document.querySelectorAll('[data-touch]').forEach(b => b.classList.remove('active'));
+});
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && state.status === 'playing' && !paused) {
+    paused = true;
+    updateHudButtons();
+  }
+});
+// دکمه‌های HUD و شروع دوباره روی لمس/ماوس
+function bindHudButton(id, action) {
+  const btn = document.getElementById(id);
+  if (!btn) return;
+  btn.addEventListener('mousedown', e => e.preventDefault());
+  btn.addEventListener('click', () => {
+    ensureAudio();
+    startMusic();
+    action();
+    btn.blur();
+  });
+}
+bindHudButton('btn-game-pause', () => {
+  if (state.status === 'playing') paused = !paused;
+  updateHudButtons();
+});
+bindHudButton('btn-game-mute', () => {
+  muted = !muted;
+  if (!muted) startMusic();
+  updateHudButtons();
+});
+bindHudButton('btn-game-restart', () => resetGame());
+bindHudButton('overlay-restart', () => resetGame());
 
 // کنترل لمسی (روی موبایل/تبلت یا عرض کم نمایش داده می‌شود)
 document.querySelectorAll('[data-touch]').forEach(btn => {
@@ -399,10 +475,7 @@ function update() {
     return;
   }
   if (state.status !== 'playing') {
-    if (restartPressed || jumpPressed) {
-      state = createGameState(GAME_DATA.playerStart, GAME_DATA.coins || [], GAME_DATA.enemies || []);
-      resetRunState();
-    }
+    if (restartPressed || jumpPressed) resetGame();
     jumpPressed = false;
     restartPressed = false;
     return;
@@ -416,6 +489,7 @@ function update() {
   jumpPressed = false;
   restartPressed = false;
   state = updateGame(state, input, GAME_DATA.solids || [], GAME_TUNING, 1);
+  updateBest();
   for (const name of state.sfx) playSfx(name);
   state.sfx = [];
   processTriggers();
@@ -457,6 +531,7 @@ function drawCoin(c) {
 }
 function drawOverlay() {
   if (state.status === 'playing' && paused) {
+    if (overlayRestartBtn) overlayRestartBtn.style.display = 'none';
     ctx.fillStyle = 'rgba(0,0,0,.45)';
     ctx.fillRect(0, 0, LW, LH);
     ctx.textAlign = 'center';
@@ -469,23 +544,30 @@ function drawOverlay() {
     ctx.textAlign = 'start';
     return;
   }
+  if (overlayRestartBtn) overlayRestartBtn.style.display = state.status === 'playing' ? 'none' : 'block';
   if (state.status === 'playing') return;
   ctx.fillStyle = 'rgba(0,0,0,.6)';
   ctx.fillRect(0, 0, LW, LH);
   ctx.textAlign = 'center';
   ctx.fillStyle = '#fff';
   ctx.font = 'bold 28px Tahoma, sans-serif';
-  ctx.fillText(state.status === 'won' ? '🏆 بردی!' : '💀 بازی تمام شد', LW/2, LH/2 - 14);
+  ctx.fillText(state.status === 'won' ? '🏆 بردی!' : '💀 بازی تمام شد', LW/2, LH/2 - 24);
   ctx.font = '15px Tahoma, sans-serif';
   ctx.fillStyle = '#ffd166';
-  ctx.fillText('امتیاز: ' + state.score + ' — Enter برای شروع دوباره', LW/2, LH/2 + 26);
+  ctx.fillText('امتیاز: ' + state.score + ' · ⏱ ' + state.time.toFixed(1) + 's · 🏆 ' + Math.max(bestScore, state.score), LW/2, LH/2 + 12);
+  ctx.font = '12px Tahoma, sans-serif';
+  ctx.fillStyle = '#cfd8e3';
+  ctx.fillText('Enter / Space / R یا دکمهٔ 🔄 برای شروع دوباره', LW/2, LH/2 + 40);
   ctx.textAlign = 'start';
 }
 function updateHud() {
   const p = state.player;
   const collected = state.coins.filter(c => c.collected).length;
   document.getElementById('hud-stats').textContent = '❤️ ' + state.lives + ' · ⭐ ' + state.score + ' · 🪙 ' + collected + '/' + state.coins.length;
+  const hudTime = document.getElementById('hud-time');
+  if (hudTime) hudTime.textContent = '⏱ ' + state.time.toFixed(1) + 's · 🏆 ' + Math.max(bestScore, state.score);
   document.getElementById('hud-pos').textContent = 'x: ' + p.x.toFixed(0) + ' y: ' + p.y.toFixed(0) + ' clip: ' + p.activeClip;
+  updateHudButtons();
 }
 function render() {
   const p = state.player;

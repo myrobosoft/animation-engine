@@ -23,6 +23,7 @@ import { setupCharacterPaletteUI } from './ui/characterPaletteUI';
 import { setupCharacterColorUI } from './ui/characterColorUI';
 import { setupAnimationLibraryUI } from './ui/animationLibraryUI';
 import { setupCamera3DUI, type Camera3DState } from './ui/camera3DUI';
+import { setupHelpUI } from './ui/helpModal';
 import { DEFAULT_CAMERA_3D } from './core/projection3d';
 import { parseHexColor } from './core/characterPalette';
 import { setupHistoryUI } from './ui/historyUI';
@@ -681,7 +682,15 @@ window.addEventListener('mode-change', (e: any) => {
 // ۱۲. Keyboard
 // ─────────────────────────────────────────
 window.addEventListener('keydown', (e) => {
-  if (e.target instanceof HTMLInputElement) return;
+  const target = e.target as HTMLElement | null;
+  if (
+    target instanceof HTMLInputElement ||
+    target instanceof HTMLTextAreaElement ||
+    target instanceof HTMLSelectElement ||
+    target?.isContentEditable
+  ) {
+    return;
+  }
   if (e.code === 'Space') { e.preventDefault(); btnPlay.click(); }
   else if (e.key.toLowerCase() === 'k') { e.preventDefault(); btnAddKey.click(); }
   else if (e.key.toLowerCase() === 'h') { showSkeleton = !showSkeleton; }
@@ -693,6 +702,8 @@ window.addEventListener('keydown', (e) => {
 // ─────────────────────────────────────────
 await init();
 editorRef = bindEditor();
+
+setupHelpUI();
 
 // ─── UI انتخاب انیمیشن ───
 const clipSelectorContainer = document.createElement('div');

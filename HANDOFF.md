@@ -4,8 +4,8 @@
 
 ## وضعیت Git
 
-- آخرین کامیت‌های روی `main`/`origin/main`: `8f5170f` (مستندات رندر اسپرایت و خروجی بازی)، `cb03153` (فیزیک و منطق بازی در خروجی HTML)، `a607a72` (رندر اسپرایت صحنه + اسکلت روی آن)، `9cd3127` (مستندات)، `004dc21` (رفع باگ‌ها)، `ba5bd6a` (Pixel Hero IK + صدای نمونه).
-- **کار کامیت‌نشدهٔ روی دیسک:** لینک اشتراک URL (`src/core/share.ts` + `share.test.ts`) + بستهٔ ZIP پروژه (`src/core/projectBundle.ts`) + دکمه‌های 🔗/📦 در `storageUI.ts` + بارگذاری از hash در `main.ts` + `docs/FAQ.md` و به‌روزرسانی `roadmap.md`/`docs/API.md`/`README.md`/`HANDOFF.md`. تست‌ها ۸۷ تست / ۱۹ فایل، build/lint پاس. تغییرات را فقط وقتی کاربر گفت «push»/«git کن»/«کامیت کن» کامیت کن.
+- آخرین کامیت‌های روی `main`/`origin/main`: `3a6da41` (پیش‌نمایش ۳D اسکلت + Dropbox)، `bc6ed09` (QR Code)، `0b4c913` (GitHub storage + PS1 dithering + lighting)، `4b7380f` (پالت کاراکتر + game bundle + post-FX + ۵۰ انیمیشن)، `4381061` (اشتراک‌گذاری + کتابخانه‌ها + particles + Unity + موسیقی).
+- **کار کامیت‌نشدهٔ روی دیسک (این batch):** بازی کامل‌تر و HUD جدید (`gameExporter.ts`) + رفع باگ Undo/Redo (`history.ts`، `projectStore.ts`، `curveEditor.ts`، `storage.ts`) + مودال راهنمای میانبرها (`helpModal.ts`، `index.html`، `main.ts`، `historyUI.ts`) + تست‌های `gamePlaythrough.test.ts` و `projectStore.test.ts` + اسکرین‌شات‌ها و مستندات (`README.md`، `docs/*`، `roadmap.md`، `HANDOFF.md`). تست‌ها ۱۵۴ تست / ۳۷ فایل، build/lint پاس. تغییرات را فقط وقتی کاربر گفت «push»/«git کن»/«کامیت کن» کامیت کن.
 
 ## چه چیزی تازه ساخته شد
 
@@ -215,11 +215,23 @@
 - `src/ui/storageUI.ts`: دکمه‌های «☁️ Dropbox» و «📥 Dropbox» کنار GitHub/Zip؛ prompt مسیر و توکن، ذخیره در localStorage (`ae_dbx_path`, `ae_dbx_token`)، جایگزینی store با `__replaceStore` و toast موفقیت/خطا.
 - `src/core/dropboxStorage.test.ts`: ۵ تست (normalize/default path، escape ASCII برای مسیر فارسی، آپلود با هدرها/بدنهٔ درست، دانلود/deserialize، خطاهای 401/فایل خالی/توکن خالی/مسیر نامعتبر بدون شبکهٔ اضافه) → مجموع ۱۴۷ تست / ۳۵ فایل. build/lint پاس. UI و API واقعی Dropbox دستی/شبکه تست نشده‌اند.
 
+### بازی کامل‌تر + رفع باگ تاریخچه + بهبود UX + README حرفه‌ای (کامیت‌نشده)
+- `src/core/gameExporter.ts`: HUD با تایمر و بهترین امتیاز (`localStorage` با کلید `ae_game_best_<name>` و try/catch)، دکمه‌های `#btn-game-pause` / `#btn-game-mute` / `#btn-game-restart`، دکمهٔ `#overlay-restart` روی برد/باخت، کلید `R` برای شروع دوباره، تابع `resetGame`، `updateBest`، `updateHudButtons`، توقف خودکار با `visibilitychange`، پاک‌شدن حالت لمس/کلیدها در blur، محافظت از `MUSIC.notes` خالی، نمایش امتیاز/زمان/بهترین در overlay برد/باخت.
+- `src/core/history.ts` + `src/core/projectStore.ts` + `src/core/storage.ts`: رفع باگ Undo/Redo — snapshot پایه در سازنده، `markDirty` وضعیت نهایی snapshotهای «قبل از تغییر» را ثبت می‌کند، `replaceCurrent` برای ویرایش‌های پیوسته (درگ)، flush قبل از undo/redo/snapshot، حذف شاخهٔ redo پس از ویرایش جدید، گارد `typeof window/localStorage === 'undefined'` برای تست node. `src/ui/curveEditor.ts` برای درگ دسته و preset snapshot می‌زند.
+- `src/ui/helpModal.ts` + `index.html` + `src/main.ts`: دکمهٔ «❓ راهنما» و مودال میانبرها (ادیتور + بازی) با `F1`/`?`، بستن با Esc/کلیک بیرون؛ اصلاح تشخیص target قابل‌تایپ (input/textarea/select/contentEditable) در `main.ts` و `historyUI.ts`.
+- `src/core/gamePlaythrough.test.ts`: ۲ تست شبیه‌سازی کامل بازی (برد با جمع‌آوری همهٔ سکه‌ها؛ باخت با سه بار سقوط در گودال)؛ `src/core/projectStore.test.ts`: ۵ تست (واگرد اولین تغییر، تغییرات متوالی، جفت before/after، coalesce درگ و حفظ وضعیت نهایی، ویرایش markDirty-only و حذف redo).
+- مستندات: بازنویسی کامل `README.md` (بج‌ها، لینک دمو، اسکرین‌شات‌ها، جدول کنترل‌ها، ساختار، لایسنس MIT)، رفع `\n`های لفظی در `docs/TUTORIAL.md`، به‌روزرسانی `docs/GAME_GUIDE.md` (کنترل‌ها و امکانات HUD) و `docs/API.md` (تعداد تست‌ها و الگوی snapshot/markDirty)، تیک‌زدن موارد قابل‌تأیید `roadmap.md`.
+- اسکرین‌شات‌های واقعی در `docs/screenshots/` (`editor-character.png`، `editor-scene.png`، `game.png`، `game-win.png`) با Chromium headless گرفته شدند.
+- تأیید مرورگر واقعی (Chromium 156 headless + CDP روی `dist`): بارگذاری نمونهٔ ۵ کاراکتری/۱ صحنه، Play/Pause، مودال راهنما (۳ گروه)، تغییر حالت صحنه، پیام ظرفیت QR برای پروژهٔ نمونه (۷۱۵۵۴۸ بایت > ۲۹۵۳)، و در فایل خروجی بازی: حرکت/پرش، توقف/صدا با دکمه‌ها، برد با جمع‌آوری سکه‌ها، شروع دوباره، باخت با سقوط و شروع دوباره — بدون خطای کنسول. Undo/Redo در مرورگر پس از رفع باگ تاریخچه دوباره تأیید شد (افزودن کی‌فریم → canUndo=true → undo → canRedo=true → redo).
+- مجموع تست‌ها: ۱۵۴ تست / ۳۷ فایل.
+
 ## قدم بعدی (به ترتیب)
 
-۱. **بررسی دستی در مرورگر** (روی این ماشین مرورگر نیست): `npm run dev` → بارگذاری نمونه، حالت صحنه (اسپرایت Pixel Hero + خطوط اسکلت)، Dope sheet، undo/redo، ذخیره/بارگذاری، خروجی MP4/GIF، خروجی بازی HTML (حرکت/پرش/stomp/سکه/دشمن/موسیقی/صدا/توقف/کنترل لمسی/برد و باخت)، دکمهٔ Spine JSON و بازکردن فایل‌ها.
-۲. ادامهٔ فاز ۲ نقشهٔ راه: R3 (رندرر ۳D)، Level editor/Triggerها، Eventهای صوتی از فاز ۱ در بازی، خروجی Godot/Unity، آموزش ساخت بازی/نمونه‌ها، یا ضبط آموزش ویدیویی.
-۳. پس از تأیید کاربر، کامیت تغییرات کامیت‌نشده (صدا/موسیقی/کنترل لمسی بازی + خروجی Spine JSON + مستندات).
+۱. **آموزش ویدیویی / ویدیو در README** (ضبط صفحهٔ واقعی ۵-۱۰ دقیقه‌ای در دسترس نیست؛ آموزش متنی در `docs/TUTORIAL.md` آماده است).
+۲. **اتصال R3/PXE** یا رندر ۳D در خروجی بازی (پیش‌نمایش ۳D داخلی در `projection3d.ts` و پنل کاراکتر هست، ولی رندرر R3/PXE نصب/متصل نشده).
+۳. **موارد جامعه:** GitHub Issues/Discord/Telegram/نمونه‌های کاربران/مسابقه (خارج از کد) و معیارهای باقی‌مانده: خروجی MP4 واقعی در مرورگر (نیازمند ffmpeg.wasm/شبکه) و ۱۰۰+ کاربر.
+۴. **بررسی دستی عمیق‌تر در مرورگر:** Dope sheet، ذخیره/بارگذاری، خروجی MP4/GIF، GitHub/Dropbox با API واقعی (نیازمند شبکه/توکن)، Godot/Unity/Spine و بازکردن فایل‌ها. Chromium headless موجود است (`/usr/bin/chromium`) و smoke/flow تست‌ها با CDP انجام شده‌اند.
+۵. پس از تأیید کاربر، کامیت و پوش تغییرات کامیت‌نشده.
 
 ## هشدارهای محیطی
 

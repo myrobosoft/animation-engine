@@ -262,7 +262,17 @@ describe('game entities and export', () => {
     expect(html).toContain('AudioContext');
     expect(html).toContain('KeyM');
     expect(html).toContain('KeyP');
+    expect(html).toContain('KeyR');
     expect(html).toContain('for (const name of state.sfx) playSfx(name)');
+    // امکانات UX بازی کامل: دکمه‌های HUD، شروع دوبارهٔ لمسی، تایمر/بهترین امتیاز و توقف خودکار تب
+    expect(html).toContain('id="btn-game-pause"');
+    expect(html).toContain('id="btn-game-mute"');
+    expect(html).toContain('id="btn-game-restart"');
+    expect(html).toContain('id="overlay-restart"');
+    expect(html).toContain('id="hud-time"');
+    expect(html).toContain('BEST_KEY');
+    expect(html).toContain('function resetGame');
+    expect(html).toContain('visibilitychange');
   });
 
   it('builds entities from explicit level objects and derives patrol bounds from the platform below', () => {
