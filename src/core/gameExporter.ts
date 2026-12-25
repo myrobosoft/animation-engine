@@ -2,6 +2,8 @@ import type { Project, Scene } from './types';
 import { getTileRects } from './tileMap';
 import { buildMusicTrack } from './musicPresets';
 import { buildPostFxConfig } from './postFxPresets';
+import { BAYER_4X4, applyDitherToImageData } from './dither';
+import { buildLightingConfig } from './lightingPresets';
 import {
   DEFAULT_GAME_TUNING,
   buildGameEntities,
@@ -66,6 +68,8 @@ export function exportToGameHTML(project: Project): string {
 <script>
 const GAME_DATA = ${dataJson};
 const GAME_TUNING = ${JSON.stringify(tuning)};
+const BAYER_4X4 = ${JSON.stringify(BAYER_4X4)};
+const applyDitherToImageData = ${applyDitherToImageData.toString()};
 const cv = document.getElementById('c');
 const W = 640, H = 360, LW = 480, LH = Math.round(H * LW / W);
 cv.width = LW; cv.height = LH;
@@ -86,6 +90,36 @@ const MUSIC = GAME_DATA.music || { notes: [330, 392, 440, 392, 523, 440, 392, 29
 const offCanvas = document.createElement('canvas');
 offCanvas.width = LW; offCanvas.height = LH;
 const offCtx = offCanvas.getContext('2d');
+function applyLighting() {
+  const L = GAME_DATA.lighting || {};
+  if (!L.id || L.id === 'none') return;
+  const fog = Array.isArray(L.fogRgb) ? L.fogRgb : [255, 255, 255];
+  const rgb = (a) => 'rgba(' + fog[0] + ',' + fog[1] + ',' + fog[2] + ',' + a + ')';
+  ctx.save();
+  if (L.ambient && L.ambient !== '#ffffff') {
+    ctx.globalCompositeOperation = 'multiply';
+    ctx.fillStyle = L.ambient;
+    ctx.fillRect(0, 0, LW, LH);
+    ctx.globalCompositeOperation = 'source-over';
+  }
+  if (L.flatShading) {
+    ctx.fillStyle = 'rgba(0,0,0,0.12)';
+    ctx.fillRect(LW * 0.72, 0, LW * 0.28, LH);
+    ctx.fillStyle = 'rgba(255,255,255,0.06)';
+    ctx.fillRect(0, 0, LW * 0.28, LH);
+  }
+  if (L.fogDensity > 0) {
+    const density = Math.max(0, Math.min(1, L.fogDensity));
+    ctx.fillStyle = rgb(Math.min(0.3, density * 0.35));
+    ctx.fillRect(0, 0, LW, LH);
+    const g = ctx.createLinearGradient(0, LH * 0.35, 0, LH);
+    g.addColorStop(0, rgb(0));
+    g.addColorStop(1, rgb(density));
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, LW, LH);
+  }
+  ctx.restore();
+}
 function applyPostFx() {
   const fx = GAME_DATA.postFx || {};
   if (fx.bloom) {
@@ -114,6 +148,11 @@ function applyPostFx() {
     for (let i = 0; i < 90; i++) {
       ctx.fillRect(Math.random() * LW, Math.random() * LH, 1.5, 1.5);
     }
+  }
+  if (fx.dithering) {
+    const img = ctx.getImageData(0, 0, LW, LH);
+    applyDitherToImageData(img.data, LW, LH, 4);
+    ctx.putImageData(img, 0, 0);
   }
 }
 
@@ -504,6 +543,7 @@ function render() {
     ctx.fillRect(0, 0, LW, LH);
     ctx.globalAlpha = 1;
   }
+  applyLighting();
   applyPostFx();
   drawOverlay();
   updateHud();
@@ -586,6 +626,7 @@ export function buildGameData(project: Project, scene: Scene) {
     triggers,
     music: buildMusicTrack(project.gameMusicStyle),
     postFx: buildPostFxConfig(project.gamePostFx),
+    lighting: buildLightingConfig(project.gameLighting),
     camera: scene.camera,
     tileMapWidth,
     tileMapHeight,

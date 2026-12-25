@@ -222,5 +222,7 @@ export interface Project {
   gameMusicStyle?: string;
   /** افکت Post-processing خروجی بازی (postFxPresets.ts) */
   gamePostFx?: string;
+  /** نورپردازی/اتمسفر خروجی بازی (lightingPresets.ts) */
+  gameLighting?: string;
   exportSettings?: ExportSettings;
 }

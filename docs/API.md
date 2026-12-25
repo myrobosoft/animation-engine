@@ -230,13 +230,35 @@ exportProjectToSpineJSON(project, characterId?): string // کاراکتر مشخ
 خروجی شامل `bones` (سلسله‌مراتب با مختصات/زاویهٔ درجه)، `slots` و `skins` برای استخوان‌های دارای اسپرایت، و `animations` با کلیدهای `rotate`/`translate` و منحنی‌های easing (cubic-bezier برای bezier/easeIn/easeOut/easeInOut) است. دکمهٔ «🦴 Spine JSON» در نوار بالا کاراکتر فعال را دانلود می‌کند.
 
 ```ts
+// core/githubStorage.ts — ذخیره/بارگذاری پروژه در GitHub Contents API
+parseGitHubRepo(input): { owner, repo }
+normalizeRepoPath(path): string
+defaultProjectRepoPath(projectName): string
+encodeBase64(text) / decodeBase64(base64) // UTF-8 سازگار
+saveProjectToGitHub(project, config, token, fetcher?): Promise<GitHubSaveResult>
+loadProjectFromGitHub(config, token, fetcher?): Promise<Project>
+
 // core/animationLibrary.ts — کتابخانهٔ انیمیشن (۵۰ کلیپ اضافه)
 EXTRA_CLIP_SPECS: ClipSpec[] // idle_breathe, walk_slow, run_sprint, punch, kick, dance, swim, climb, ... (۵۰ مورد)
 buildClipFromSpec(character, spec): AnimationClip
 buildExtraClips(character, includeExisting?): Record<string, AnimationClip>
 
+// core/lightingPresets.ts — نورپردازی/اتمسفر خروجی بازی
+LIGHTING_PRESETS: { id, name, label, description, ambient, fogColor, fogDensity, flatShading }[] // ۸ گزینه
+DEFAULT_LIGHTING_ID: 'none'
+hexToRgb(hex?): [r, g, b]
+getLightingPreset(id?): LightingPreset
+buildLightingConfig(id?): LightingConfig // { id, name, ambient, fogRgb, fogDensity, flatShading }
+// Project.gameLighting?: string
+
+// core/dither.ts — دایترینگ مرتب PS1-style
+BAYER_4X4: number[][]
+bayerThreshold(x, y): number
+ditherChannel(value, x, y, levels?): number
+applyDitherToImageData(data, width, height, levels?): void
+
 // core/postFxPresets.ts — Post-processing خروجی بازی
-POST_FX_PRESETS: { id, name, label, description, bloom, vignette, scanlines, grain }[] // ۷ گزینه
+POST_FX_PRESETS: { id, name, label, description, bloom, vignette, scanlines, grain, dithering }[] // ۹ گزینه
 DEFAULT_POST_FX_ID: 'none'
 getPostFxPreset(id?): PostFxPreset
 buildPostFxConfig(id?): PostFxConfig
@@ -333,4 +355,4 @@ DEFAULT_GAME_TUNING: GameTuning
 ```bash
 npm test
 ```
-۲۹ فایل تست / ۱۱۸ تست برای: `skeleton`, `animation`, `engine`, `ik`, `timeline`, `serialization`, `history`, `tileMap`, `videoSettings`, `pixelSprites`, `sampleScene`, `eventRuntime`, `gifExporter`, `gameLogic`, `spineExporter`, `assets`, `godotExporter`, `unityExporter`, `zip`, `share`, `soundLibrary`, `characterLibrary`, `characterPalette`, `animationLibrary`, `mapLibrary`, `particlePresets`, `musicPresets`, `gameBundle`, `postFxPresets`.
+۳۲ فایل تست / ۱۳۳ تست برای: `skeleton`, `animation`, `engine`, `ik`, `timeline`, `serialization`, `history`, `tileMap`, `videoSettings`, `pixelSprites`, `sampleScene`, `eventRuntime`, `gifExporter`, `gameLogic`, `spineExporter`, `assets`, `godotExporter`, `unityExporter`, `zip`, `share`, `soundLibrary`, `characterLibrary`, `characterPalette`, `animationLibrary`, `mapLibrary`, `particlePresets`, `musicPresets`, `gameBundle`, `postFxPresets`, `dither`, `lightingPresets`, `githubStorage`.

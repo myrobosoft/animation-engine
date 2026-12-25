@@ -2,6 +2,13 @@
 import { ProjectStore } from '../core/projectStore';
 import { buildShareUrl } from '../core/share';
 import { buildProjectZip } from '../core/projectBundle';
+import {
+  defaultProjectRepoPath,
+  loadProjectFromGitHub,
+  parseGitHubRepo,
+  saveProjectToGitHub,
+  type GitHubConfig,
+} from '../core/githubStorage';
 
 export function setupStorageUI(
   getStore: () => ProjectStore,
@@ -36,7 +43,8 @@ export function setupStorageUI(
   btnImport.addEventListener('click', () => fileInput.click());
 
   // دکمه‌های اشتراک‌گذاری با لینک و خروجی ZIP (به‌صورت پویا در نوار بالا)
-  if (btnImport.parentElement) {
+  const toolbar = btnImport.parentElement;
+  if (toolbar) {
     const btnShare = document.createElement('button');
     btnShare.id = 'btnShare';
     btnShare.textContent = '🔗 لینک';
@@ -76,6 +84,69 @@ export function setupStorageUI(
       } catch (err) {
         console.error(err);
         alert(`ساخت لینک ناموفق: ${(err as Error).message}`);
+      }
+    });
+
+    const btnGhSave = document.createElement('button');
+    btnGhSave.id = 'btnGitHubSave';
+    btnGhSave.textContent = '☁️ GitHub';
+    btnGhSave.title = 'ذخیرهٔ پروژه در مخزن GitHub (نیازمند توکن با دسترسی Contents)';
+    toolbar.insertBefore(btnGhSave, btnZip.nextSibling);
+
+    const btnGhLoad = document.createElement('button');
+    btnGhLoad.id = 'btnGitHubLoad';
+    btnGhLoad.textContent = '📥 GitHub';
+    btnGhLoad.title = 'بارگذاری پروژه از مخزن GitHub';
+    toolbar.insertBefore(btnGhLoad, btnGhSave.nextSibling);
+
+    btnGhSave.addEventListener('click', async () => {
+      try {
+        const store = getStore();
+        const input = askGitHubConfig(store.project.name, true);
+        if (!input) return;
+        btnGhSave.disabled = true;
+        const result = await saveProjectToGitHub(store.project, input.config, input.token);
+        rememberGitHub(input.config);
+        flash(btnGhSave, result.created ? '✓ ساخته شد' : '✓ به‌روز شد');
+        const toast = document.getElementById('toast');
+        if (toast) {
+          toast.textContent = `✓ پروژه در ${input.config.owner}/${input.config.repo} ذخیره شد`;
+          toast.className = 'show';
+          setTimeout(() => (toast.className = ''), 3500);
+        }
+      } catch (err) {
+        console.error(err);
+        alert(`ذخیره در GitHub ناموفق:\n${(err as Error).message}`);
+        flash(btnGhSave, '✗ خطا', true);
+      } finally {
+        btnGhSave.disabled = false;
+      }
+    });
+
+    btnGhLoad.addEventListener('click', async () => {
+      try {
+        const store = getStore();
+        const input = askGitHubConfig(store.project.name, false);
+        if (!input) return;
+        btnGhLoad.disabled = true;
+        const loaded = await loadProjectFromGitHub(input.config, input.token);
+        const newStore = new ProjectStore(loaded);
+        await (globalThis as any).__replaceStore?.(newStore);
+        rememberGitHub(input.config);
+        onAfterLoad();
+        flash(btnGhLoad, '✓ بارگذاری شد');
+        const toast = document.getElementById('toast');
+        if (toast) {
+          toast.textContent = `✓ پروژه «${loaded.name}» از GitHub بارگذاری شد`;
+          toast.className = 'show';
+          setTimeout(() => (toast.className = ''), 3500);
+        }
+      } catch (err) {
+        console.error(err);
+        alert(`بارگذاری از GitHub ناموفق:\n${(err as Error).message}`);
+        flash(btnGhLoad, '✗ خطا', true);
+      } finally {
+        btnGhLoad.disabled = false;
       }
     });
 
@@ -120,6 +191,54 @@ export function setupStorageUI(
       btnSave.click();
     }
   });
+}
+
+function storedValue(key: string, fallback = ''): string {
+  try {
+    return window.localStorage.getItem(key) ?? fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function storeValue(key: string, value: string): void {
+  try {
+    window.localStorage.setItem(key, value);
+  } catch {
+    // localStorage ممکن است در حالت خصوصی در دسترس نباشد
+  }
+}
+
+function rememberGitHub(config: GitHubConfig): void {
+  storeValue('ae_gh_repo', `${config.owner}/${config.repo}`);
+  storeValue('ae_gh_branch', config.branch || 'main');
+  storeValue('ae_gh_path', config.path);
+}
+
+function askGitHubConfig(projectName: string, forSave: boolean): { config: GitHubConfig; token: string } | null {
+  const repoInput = window.prompt(
+    'مخزن GitHub (owner/repo):',
+    storedValue('ae_gh_repo')
+  );
+  if (repoInput === null || !repoInput.trim()) return null;
+  const { owner, repo } = parseGitHubRepo(repoInput);
+  const defaultPath = forSave
+    ? defaultProjectRepoPath(projectName)
+    : storedValue('ae_gh_path') || defaultProjectRepoPath(projectName);
+  const pathInput = window.prompt('مسیر فایل در مخزن:', storedValue('ae_gh_path') || defaultPath);
+  if (pathInput === null || !pathInput.trim()) return null;
+  const branchInput = window.prompt('شاخه (branch):', storedValue('ae_gh_branch', 'main'));
+  if (branchInput === null) return null;
+  const tokenInput = window.prompt(
+    'توکن GitHub (فقط روی همین مرورگر ذخیره می‌شود):',
+    storedValue('ae_gh_token')
+  );
+  if (tokenInput === null || !tokenInput.trim()) return null;
+  storeValue('ae_gh_token', tokenInput.trim());
+  return {
+    config: { owner, repo, branch: branchInput.trim() || 'main', path: pathInput.trim() },
+    token: tokenInput.trim(),
+  };
 }
 
 function flash(btn: HTMLButtonElement, text: string, isError = false): void {

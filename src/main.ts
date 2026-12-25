@@ -36,6 +36,7 @@ import { setupGodotExportUI } from './ui/godotExportUI';
 import { setupUnityExportUI } from './ui/unityExportUI';
 import { setupMusicUI } from './ui/musicUI';
 import { setupPostFxUI } from './ui/postFxUI';
+import { setupLightingUI } from './ui/lightingUI';
 import { setupIKUI, getIKTargets, clearIKTargets } from './ui/ikUI';
 import { setupCurveEditor } from './ui/curveEditor';
 import { applyPoseTemplate } from './core/poseLibrary';
@@ -856,6 +857,7 @@ setupGodotExportUI(() => store);
 setupUnityExportUI(() => store);
 setupMusicUI(() => store);
 setupPostFxUI(() => store);
+setupLightingUI(() => store);
 
 ikUI = setupIKUI(() => store, () => engine);
 curveEditor = setupCurveEditor(() => store);

@@ -198,8 +198,8 @@
 - [ ] **R3** رو به انیمیشن بیار
 - [ ] **کاراکترها در فضای ۳D** رندر بشن
 - [ ] **دوربین ۳D** (نه فقط ۲D)
-- [ ] **نورپردازی** (flat shading, fog)
-- [ ] **Dithering** (PS1-style)
+- [x] **نورپردازی** (flat shading, fog — ۸ گزینه در `lightingPresets.ts`: روز، غروب، شب، مه، مه آبی، غار، نئون؛ رنگ محیطی multiply، مه خطی و سایه‌زنی مسطح در خروجی بازی)
+- [x] **Dithering** (PS1-style — ماتریس Bayer 4x4 و کوانتیزاسیون ۴ سطحی در `dither.ts`؛ گزینه‌های «PS1» و «PS1 CRT» در Post-processing خروجی بازی)
 
 **خروجی:** کاراکترها در فضای ۳D
 
@@ -294,7 +294,7 @@
 
 #### افکت‌ها
 - [x] **Particle effects** (۱۰ افکت آماده در `particlePresets.ts`: Explosion، Smoke، Sparkle، Dust، Fire، Confetti، Heal، Magic، Splash، Leaves با سبک‌های burst/rise/fall/sparkle — در ادیتور و خروجی بازی)
-- [x] **Post-processing** (۷ گزینه در `postFxPresets.ts`: Bloom، Vignette، CRT، Film Grain، Cinematic، Retro — اعمال در خروجی HTML بازی و انتخاب در پنل صحنه)
+- [x] **Post-processing** (۹ گزینه در `postFxPresets.ts`: Bloom، Vignette، CRT، Film Grain، Cinematic، Retro، PS1، PS1 CRT — اعمال در خروجی HTML بازی و انتخاب در پنل صحنه)
 
 ### هفته ۳-۴: همکاری و ذخیره‌سازی
 
@@ -303,7 +303,7 @@
 - [ ] **QR code** (برای اشتراک‌گذاری)
 
 #### Cloud save (اختیاری)
-- [ ] **GitHub** (ذخیره در repo)
+- [x] **GitHub** (ذخیره/بارگذاری در repo با Contents API — `githubStorage.ts` و دکمه‌های «☁️ GitHub» / «📥 GitHub»؛ نیازمند توکن با دسترسی Contents)
 - [ ] **Dropbox** (اختیاری)
 
 #### Export/Import پیشرفته

@@ -181,6 +181,24 @@
 - `src/ui/animationLibraryUI.ts` + `main.ts`: بخش «🎬 کتابخانهٔ انیمیشن» در پنل کاراکتر؛ select ۵۰ کلیپ + دکمهٔ افزودن به کاراکتر فعال با snapshot/undo و `buildEngineFromStore`.
 - `src/core/animationLibrary.test.ts`: ۴ تست (۵۰+ spec یکتا و سازگار با کلیپ‌های پایه، کی‌فریم‌های معتبر با زمان صعودی و pose کامل، حرکت متمایز و merge/عدم تکرار، سازگاری با کاراکترهای پروژهٔ نمونه) → مجموع ۱۱۸ تست / ۲۹ فایل. build/lint پاس. UI در مرورگر دستی تست نشده.
 
+### ذخیره‌سازی GitHub (کامیت‌نشده)
+- `src/core/githubStorage.ts`: `parseGitHubRepo` (owner/repo یا URL)، `normalizeRepoPath` (جلوگیری از `..`)، `defaultProjectRepoPath`، `encodeBase64/decodeBase64` سازگار با UTF-8 بدون Buffer/btoa، `saveProjectToGitHub(project, config, token, fetcher?)` (GET برای sha، PUT با committed base64 و branch؛ خروجی `commitSha/htmlUrl/path/branch/created`)، `loadProjectFromGitHub(config, token, fetcher?)` (GET، decode base64 با newline، deserialize)، `GitHubStorageError` با status. fetcher تزریق‌پذیر است.
+- `src/ui/storageUI.ts`: دکمه‌های «☁️ GitHub» و «📥 GitHub» کنار Zip؛ prompt برای repo/مسیر/شاخه/توکن، ذخیرهٔ تنظیمات (و توکن) در localStorage، دانلود/جایگزینی store با `__replaceStore` و toast خطا/موفقیت.
+- `src/core/githubStorage.test.ts`: ۸ تست (parse/normalize، base64 یونیکد، ایجاد فایل جدید با GET 404 + PUT، به‌روزرسانی با sha، بارگذاری با base64 چندخطی، خطاهای HTTP 401/404/encoding نامعتبر، رد توکن خالی/مسیر نامعتبر بدون شبکه) → مجموع ۱۲۶ تست / ۳۰ فایل. build/lint پاس. UI و فراخوانی واقعی GitHub API در مرورگر/شبکه تست نشده (تست‌ها با mock).
+
+### دایترینگ PS1-style (کامیت‌نشده)
+- `src/core/dither.ts`: `BAYER_4X4`، `bayerThreshold(x,y)` در بازهٔ [0,1)، `ditherChannel(value,x,y,levels=4)` و `applyDitherToImageData(data,width,height,levels)` (کانال آلفا دست‌نخورده).
+- `src/core/postFxPresets.ts`: فیلد `dithering` به `PostFxPreset`/`PostFxConfig` اضافه شد و دو گزینهٔ `ps1` و `ps1_crt` (مجموع ۹ گزینه).
+- `src/core/gameExporter.ts`: `BAYER_4X4` و `applyDitherToImageData` با `.toString()`/JSON در اسکریپت خروجی تزریق می‌شوند و `applyPostFx` در صورت `fx.dithering` روی `getImageData`/`putImageData` اعمال می‌کند.
+- `src/core/dither.test.ts`: ۴ تست (اعتبار جایگشت Bayer و بازهٔ آستانه، کوانتیزاسیون/حفظ آلفا، قطعیت و تفاوت پیکسل‌های مجاور، وجود dithering در HTML خروجی) + به‌روزرسانی `postFxPresets.test.ts` → مجموع ۱۳۰ تست / ۳۱ فایل. build/lint پاس و اسکریپت خروجی با `node --check` معتبر است. UI مرورگر دستی تست نشده.
+
+### نورپردازی و اتمسفر بازی (کامیت‌نشده)
+- `src/core/lightingPresets.ts`: ۸ preset (`none, day, sunset, night, fog, mist, cave, neon`) با `ambient`، `fogColor`، `fogDensity` (۰..۱) و `flatShading`؛ `hexToRgb`، `getLightingPreset(id?)` و `buildLightingConfig(id?)` که `fogRgb` آماده می‌دهد.
+- `src/core/types.ts`: `Project.gameLighting?: string`.
+- `src/core/gameExporter.ts`: `buildGameData` فیلد `lighting` را شامل می‌شود؛ تابع `applyLighting()` در اسکریپت خروجی: نور محیطی با `multiply`، سایه‌زنی مسطح با دو نوار ثابت، مه یکنواخت + گرادیان خطی؛ پیش از `applyPostFx()` صدا زده می‌شود.
+- `src/ui/lightingUI.ts` + `main.ts`: بخش «💡 نورپردازی بازی» در پنل صحنه با select و توضیح (snapshot/undo).
+- `src/core/lightingPresets.test.ts`: ۳ تست (اعتبار presetها و پوشش fog/flatShading، hexToRgb و config با fallback، تزریق در game data/HTML و ترتیب applyLighting قبل از applyPostFx) → مجموع ۱۳۳ تست / ۳۲ فایل. build/lint پاس و اسکریپت خروجی با `node --check` معتبر است. UI در مرورگر دستی تست نشده.
+
 ## قدم بعدی (به ترتیب)
 
 ۱. **بررسی دستی در مرورگر** (روی این ماشین مرورگر نیست): `npm run dev` → بارگذاری نمونه، حالت صحنه (اسپرایت Pixel Hero + خطوط اسکلت)، Dope sheet، undo/redo، ذخیره/بارگذاری، خروجی MP4/GIF، خروجی بازی HTML (حرکت/پرش/stomp/سکه/دشمن/موسیقی/صدا/توقف/کنترل لمسی/برد و باخت)، دکمهٔ Spine JSON و بازکردن فایل‌ها.

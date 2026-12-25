@@ -15,9 +15,12 @@ describe('game post-processing presets', () => {
       expect(typeof preset.vignette).toBe('boolean');
       expect(typeof preset.scanlines).toBe('boolean');
       expect(typeof preset.grain).toBe('boolean');
+      expect(typeof preset.dithering).toBe('boolean');
     }
-    const effects = new Set(POST_FX_PRESETS.flatMap((p) => [p.bloom && 'bloom', p.vignette && 'vignette', p.scanlines && 'scan', p.grain && 'grain']).filter(Boolean));
-    expect(effects.size).toBe(4);
+    const effects = new Set(POST_FX_PRESETS.flatMap((p) => [p.bloom && 'bloom', p.vignette && 'vignette', p.scanlines && 'scan', p.grain && 'grain', p.dithering && 'dither']).filter(Boolean));
+    expect(effects.size).toBe(5);
+    expect(getPostFxPreset('ps1').dithering).toBe(true);
+    expect(getPostFxPreset('ps1_crt').scanlines).toBe(true);
     expect(getPostFxPreset(undefined).id).toBe(DEFAULT_POST_FX_ID);
     expect(getPostFxPreset('unknown').id).toBe(DEFAULT_POST_FX_ID);
     expect(getPostFxPreset('bloom').bloom).toBe(true);
@@ -31,6 +34,7 @@ describe('game post-processing presets', () => {
       vignette: true,
       scanlines: true,
       grain: true,
+      dithering: false,
     });
     expect(buildPostFxConfig(undefined).id).toBe(DEFAULT_POST_FX_ID);
 
@@ -40,7 +44,7 @@ describe('game post-processing presets', () => {
 
     project.gamePostFx = 'cinematic';
     const data = buildGameData(project, scene);
-    expect(data.postFx).toEqual({ id: 'cinematic', name: 'Cinematic', bloom: true, vignette: true, scanlines: false, grain: true });
+    expect(data.postFx).toEqual({ id: 'cinematic', name: 'Cinematic', bloom: true, vignette: true, scanlines: false, grain: true, dithering: false });
 
     const html = exportToGameHTML(project);
     expect(html).toContain('applyPostFx');
