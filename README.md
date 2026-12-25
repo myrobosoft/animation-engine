@@ -142,7 +142,7 @@ On mobile and narrow screens the game shows on-screen touch controls. The HUD al
 ## 🧪 Testing & Code Quality
 
 ```bash
-npm test              # Run the full Vitest suite (154 tests across 37 files)
+npm test              # Run the full Vitest suite (155 tests across 38 files)
 npm run test:watch    # Watch mode
 npm run lint          # ESLint check
 npm run format        # Auto-format with Prettier

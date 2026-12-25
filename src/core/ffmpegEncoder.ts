@@ -5,8 +5,12 @@ import { buildX264Arguments, frameFormatFor, type FrameFormat } from './videoSet
 /**
  * نسخهٔ تک‌رشته‌ای ffmpeg.wasm است تا بدون هدرهای COOP/COEP هم کار کند.
  * فایل‌های هسته از CDN خوانده می‌شوند تا حجم مخزن و خروجی Pages بالا نرود.
+ *
+ * از بیلد ESM استفاده می‌کنیم چون Vite ورکر را به‌صورت module می‌سازد؛ در module worker
+ * دستور importScripts در دسترس نیست و مسیر fallback کتابخانه با import() هستهٔ ESM را
+ * می‌خواهد. هستهٔ UMD در این حالت با خطای «failed to import ffmpeg-core.js» رد می‌شد.
  */
-export const FFMPEG_CORE_BASE_URL = 'https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.6/dist/umd';
+export const FFMPEG_CORE_BASE_URL = 'https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.6/dist/esm';
 
 let instance: FFmpeg | null = null;
 let pendingLoad: Promise<FFmpeg> | null = null;

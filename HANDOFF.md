@@ -4,8 +4,8 @@
 
 ## وضعیت Git
 
-- آخرین کامیت‌های روی `main`/`origin/main`: `3a6da41` (پیش‌نمایش ۳D اسکلت + Dropbox)، `bc6ed09` (QR Code)، `0b4c913` (GitHub storage + PS1 dithering + lighting)، `4b7380f` (پالت کاراکتر + game bundle + post-FX + ۵۰ انیمیشن)، `4381061` (اشتراک‌گذاری + کتابخانه‌ها + particles + Unity + موسیقی).
-- **کار کامیت‌نشدهٔ روی دیسک (این batch):** بازی کامل‌تر و HUD جدید (`gameExporter.ts`) + رفع باگ Undo/Redo (`history.ts`، `projectStore.ts`، `curveEditor.ts`، `storage.ts`) + مودال راهنمای میانبرها (`helpModal.ts`، `index.html`، `main.ts`، `historyUI.ts`) + تست‌های `gamePlaythrough.test.ts` و `projectStore.test.ts` + اسکرین‌شات‌ها و مستندات (`README.md`، `docs/*`، `roadmap.md`، `HANDOFF.md`). تست‌ها ۱۵۴ تست / ۳۷ فایل، build/lint پاس. تغییرات را فقط وقتی کاربر گفت «push»/«git کن»/«کامیت کن» کامیت کن.
+- آخرین کامیت‌های روی `main`/`origin/main`: `41100b9` (بازی کامل‌تر + رفع باگ Undo/Redo + مودال راهنما + README حرفه‌ای)، `3a6da41` (پیش‌نمایش ۳D اسکلت + Dropbox)، `bc6ed09` (QR Code)، `0b4c913` (GitHub storage + PS1 dithering + lighting)، `4b7380f` (پالت کاراکتر + game bundle + post-FX + ۵۰ انیمیشن)، `4381061` (اشتراک‌گذاری + کتابخانه‌ها + particles + Unity + موسیقی).
+- **کار کامیت‌نشدهٔ روی دیسک (این batch):** رفع باگ واقعی خروجی MP4/ffmpeg.wasm در build ویت (`ffmpegEncoder.ts` — استفاده از هستهٔ ESM به‌جای UMD چون ورکر Vite از نوع module است و `importScripts` ندارد) + رفع خروجی صفر بایت WebM/MediaRecorder در رندر کند (`exportUI.ts` — `await sleep(0)` هر فریم تا event loop به MediaRecorder فرصت بدهد) + تست `ffmpegEncoder.test.ts` + به‌روزرسانی مستندات/نقشهٔ راه. تست‌ها ۱۵۵ تست / ۳۸ فایل، build/lint پاس. تغییرات را فقط وقتی کاربر گفت «push»/«git کن»/«کامیت کن» کامیت کن.
 
 ## چه چیزی تازه ساخته شد
 
@@ -225,11 +225,23 @@
 - تأیید مرورگر واقعی (Chromium 156 headless + CDP روی `dist`): بارگذاری نمونهٔ ۵ کاراکتری/۱ صحنه، Play/Pause، مودال راهنما (۳ گروه)، تغییر حالت صحنه، پیام ظرفیت QR برای پروژهٔ نمونه (۷۱۵۵۴۸ بایت > ۲۹۵۳)، و در فایل خروجی بازی: حرکت/پرش، توقف/صدا با دکمه‌ها، برد با جمع‌آوری سکه‌ها، شروع دوباره، باخت با سقوط و شروع دوباره — بدون خطای کنسول. Undo/Redo در مرورگر پس از رفع باگ تاریخچه دوباره تأیید شد (افزودن کی‌فریم → canUndo=true → undo → canRedo=true → redo).
 - مجموع تست‌ها: ۱۵۴ تست / ۳۷ فایل.
 
+### خروجی MP4 واقعی + رفع باگ WebM (کامیت‌نشده)
+- `src/core/ffmpegEncoder.ts`: آدرس هسته به `@ffmpeg/core@0.12.6/dist/esm` تغییر کرد. در build ویت ورکر به‌صورت module ساخته می‌شود، `importScripts` در آن خطا می‌دهد و مسیر fallback کتابخانه با `import()` هستهٔ ESM را می‌خواهد؛ هستهٔ UMD با خطای «failed to import ffmpeg-core.js» رد می‌شد و خروجی به MediaRecorder خالی می‌افتاد.
+- `src/ui/exportUI.ts`: در حلقهٔ MediaRecorder وقتی رندر از fps کند‌تر است هم `await sleep(0)` انجام می‌شود تا event loop به MediaRecorder فرصت دریافت فریم‌های canvas بدهد؛ قبلاً در رندر نرم‌افزاری/کند خروجی WebM صفر بایت می‌شد.
+- تأیید واقعی در Chromium 156 headless روی `dist` (پیش‌نمایش `http://localhost:4173/animation-engine/`):
+  - **MP4 با ffmpeg.wasm**: صحنهٔ ۲ ثانیه‌ای، 24fps، 320×180 → فایل `Sample_Scene_10s_Demo_320x180.mp4` (۱۵۷۳۳ بایت)، `ffprobe`: `h264`, `yuv420p`, 48 فریم، 24/1، 2.000s؛ فریم‌های استخراج‌شده محتوای واقعی صحنه داشتند؛ بدون خطای کنسول.
+  - **GIF**: 1 ثانیه، 24fps، 160×90 → `scene.gif` (۸۱۹۷۱ بایت)؛ قابل بازکردن با PIL.
+  - **PNG**: `frame_0000.png` (۶۵۶۷ بایت).
+  - **WebM (MediaRecorder)**: پس از رفع باگ → `Sample_Scene_10s_Demo.webm` (۳۳۷۶۵ بایت)، `ffprobe`: `vp9`, 160×90؛ فریم استخراج‌شده محتوای واقعی داشت. (طول فایل WebM از MediaRecorder ممکن است metadata duration نداشته باشد؛ رفتار خود مرورگر است.)
+  - **Spine JSON**: `Full Human.spine.json` (۱۰۵۳۸۹ بایت) با کلیدهای `skeleton/bones/slots/skins/animations` و انیمیشن‌های `idle, walk, run, jump, wave`؛ `slots` خالی است (طبق پیاده‌سازی فعلی).
+  - **ذخیره/بارگذاری**: کلیک «💾 ذخیره» سپس reload صفحه → پروژه با `duration=1`، ۵ کاراکتر و همان `lastId` از IndexedDB بازیابی شد؛ بدون خطای کنسول.
+- مجموع تست‌ها: ۱۵۵ تست / ۳۸ فایل.
+
 ## قدم بعدی (به ترتیب)
 
 ۱. **آموزش ویدیویی / ویدیو در README** (ضبط صفحهٔ واقعی ۵-۱۰ دقیقه‌ای در دسترس نیست؛ آموزش متنی در `docs/TUTORIAL.md` آماده است).
 ۲. **اتصال R3/PXE** یا رندر ۳D در خروجی بازی (پیش‌نمایش ۳D داخلی در `projection3d.ts` و پنل کاراکتر هست، ولی رندرر R3/PXE نصب/متصل نشده).
-۳. **موارد جامعه:** GitHub Issues/Discord/Telegram/نمونه‌های کاربران/مسابقه (خارج از کد) و معیارهای باقی‌مانده: خروجی MP4 واقعی در مرورگر (نیازمند ffmpeg.wasm/شبکه) و ۱۰۰+ کاربر.
+۳. **موارد جامعه:** GitHub Issues/Discord/Telegram/نمونه‌های کاربران/مسابقه (خارج از کد) و معیارهای باقی‌مانده: ۱۰۰+ کاربر.
 ۴. **بررسی دستی عمیق‌تر در مرورگر:** Dope sheet، ذخیره/بارگذاری، خروجی MP4/GIF، GitHub/Dropbox با API واقعی (نیازمند شبکه/توکن)، Godot/Unity/Spine و بازکردن فایل‌ها. Chromium headless موجود است (`/usr/bin/chromium`) و smoke/flow تست‌ها با CDP انجام شده‌اند.
 ۵. پس از تأیید کاربر، کامیت و پوش تغییرات کامیت‌نشده.
 
@@ -238,4 +250,4 @@
 - در این سندباکس هر دستور `exec` با خطای `bwrap: Can't mkdir parents ... Permission denied` شکست می‌خورد؛ همهٔ دستورات شل را با `sandbox_permissions: "require_escalated"` اجرا کن.
 - `apply_patch` فقط یک فایل در هر patch و بدون حذف+بازسازی هم‌زمان همان فایل کار می‌کند؛ برای بازنویسی کامل فایل از `cat > path <<'TSEOF' ... TSEOF` با escalation استفاده کن.
 - `npm install` حدود ۸ دقیقه طول می‌کشد (مرحلهٔ audit گیر می‌کند)؛ `@ffmpeg/ffmpeg` و `@ffmpeg/util` نصب و در `package.json` هستند.
-- روی این ماشین نه مرورگر هست و نه ffmpeg CLI؛ بررسی مرورگر/خروجی MP4 را در گزارش صادقانه ذکر کن.
+- روی این ماشین `/usr/bin/chromium` (headless + CDP)، `/usr/bin/ffmpeg` و `/usr/bin/ffprobe` موجودند؛ اسکریپت‌های تست CDP در `/tmp/opencode/cdp_test.py`، `/tmp/opencode/cdp_mp4.py`، `/tmp/opencode/cdp_exports.py` و `/tmp/opencode/cdp_video.py` هستند. (یادداشت قدیمی «مرورگر/ffmpeg نیست» منسوخ است.)

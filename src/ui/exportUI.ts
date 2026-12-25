@@ -245,7 +245,10 @@ export function setupExportUI(opts: ExportUIOptions): void {
       for (let frame = 0; frame <= totalFrames; frame++) {
         if (cancelRequested) break;
         const delay = started + frame * frameDuration - performance.now();
+        // حتی وقتی رندر از fps کندتر است یک بار به event loop فرصت می‌دهیم تا
+        // MediaRecorder فریم‌های canvas را دریافت کند (وگرنه خروجی خالی می‌شود).
         if (delay > 0) await sleep(delay);
+        else await sleep(0);
         await renderFrameInto((frame / totalFrames) * scene.duration, ctx, width, height);
         setProgress((frame / totalFrames) * 90, `ضبط فریم ${frame + 1} / ${totalFrames + 1}`);
       }

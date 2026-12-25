@@ -218,7 +218,7 @@ GIF 256 رنگ با جدول رنگ جهانی، LZW استاندارد و پش�
 await encodeMp4({ totalFrames, fps, crf, bitrate, frameFormat, getFrame, onProgress, shouldCancel }): Promise<Blob>
 terminateFfmpeg(); isFfmpegLoaded();
 ```
-H.264 با ffmpeg.wasm؛ `getFrame(i)` باید `Uint8Array` فریم RGB/RGBA را برگرداند.
+H.264 با ffmpeg.wasm؛ `getFrame(i)` باید `Uint8Array` فریم RGB/RGBA را برگرداند. هستهٔ ESM (`@ffmpeg/core@0.12.6/dist/esm`) از CDN بارگذاری می‌شود چون Vite ورکر را به‌صورت module می‌سازد و `importScripts` در module worker در دسترس نیست.
 
 ```ts
 exportToGameHTML(project): string // خروجی HTML خودکفا و قابل‌بازی (فیزیک + دشمن + سکه + امتیاز/جان)
@@ -381,4 +381,4 @@ DEFAULT_GAME_TUNING: GameTuning
 ```bash
 npm test
 ```
-۳۷ فایل تست / ۱۵۴ تست برای: `skeleton`, `animation`, `engine`, `ik`, `timeline`, `serialization`, `history`, `projectStore`, `tileMap`, `videoSettings`, `pixelSprites`, `sampleScene`, `eventRuntime`, `gifExporter`, `gameLogic`, `gamePlaythrough`, `spineExporter`, `assets`, `godotExporter`, `unityExporter`, `zip`, `share`, `soundLibrary`, `characterLibrary`, `characterPalette`, `animationLibrary`, `mapLibrary`, `particlePresets`, `musicPresets`, `gameBundle`, `postFxPresets`, `dither`, `lightingPresets`, `githubStorage`, `qr`, `projection3d`, `dropboxStorage`.
+۳۸ فایل تست / ۱۵۵ تست برای: `skeleton`, `animation`, `engine`, `ik`, `timeline`, `serialization`, `history`, `projectStore`, `tileMap`, `videoSettings`, `pixelSprites`, `sampleScene`, `eventRuntime`, `gifExporter`, `gameLogic`, `gamePlaythrough`, `spineExporter`, `assets`, `godotExporter`, `unityExporter`, `zip`, `share`, `soundLibrary`, `characterLibrary`, `characterPalette`, `animationLibrary`, `mapLibrary`, `particlePresets`, `musicPresets`, `gameBundle`, `postFxPresets`, `dither`, `lightingPresets`, `githubStorage`, `qr`, `projection3d`, `dropboxStorage`, `ffmpegEncoder`.
